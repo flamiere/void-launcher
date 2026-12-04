@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Установка Void Launcher</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="window-shell">
+    <div class="misty-backdrop" aria-hidden="true"></div>
+    <canvas id="particle-canvas" aria-hidden="true"></canvas>
+
+    <!-- Верхняя безрамочная шапка с перетаскиванием -->
+    <header class="titlebar" data-tauri-drag-region>
+      <div class="brand-pill" data-tauri-drag-region>
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-label" data-tauri-drag-region>VOID LAUNCHER</span>
+      </div>
+      <div class="win-controls">
+        <button id="btn-minimize" class="win-btn" type="button" title="Свернуть" aria-label="Свернуть">
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <rect x="1.5" y="5.5" width="9" height="1.4" rx="0.7" fill="currentColor" />
+          </svg>
+        </button>
+        <button id="btn-close" class="win-btn win-btn-close" type="button" title="Закрыть" aria-label="Закрыть">
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <path d="M2.4 2.4L9.6 9.6M9.6 2.4L2.4 9.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Основная сцена с 3 экранами -->
+    <main class="stage-viewport">
+      <!-- Экран 1: Настройка -->
+      <section id="screen-setup" class="screen active" aria-label="Настройка установки">
+        <div class="hero-row">
+          <div class="hero-copy">
+            <div class="hero-title-line">
+              <h1 class="hero-title">Void Launcher</h1>
+              <span id="release-version" class="version-pill">v0.1.0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card setup-card">
+          <div class="field-group">
+            <label for="install-path" class="field-label">Папка установки</label>
+            <div class="path-input-row">
+              <input
+                id="install-path"
+                class="path-input"
+                type="text"
+                spellcheck="false"
+                autocomplete="off"
+                value="%LocalAppData%\VoidLauncher"
+                aria-label="Путь установки"
+              />
+              <button id="btn-browse" class="btn-soft" type="button">Обзор…</button>
+            </div>
+          </div>
+
+          <div class="options-grid">
+            <label class="option-capsule" for="chk-desktop">
+              <input id="chk-desktop" type="checkbox" checked />
+              <span class="custom-check" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 12 12">
+                  <path d="M2.2 6.3L4.8 8.9L9.8 3.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+              <span class="option-text">Создать ярлык на рабочем столе</span>
+            </label>
+
+            <label class="option-capsule" for="chk-start-menu">
+              <input id="chk-start-menu" type="checkbox" checked />
+              <span class="custom-check" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 12 12">
+                  <path d="M2.2 6.3L4.8 8.9L9.8 3.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+              <span class="option-text">Добавить в меню Пуск</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="footer-bar">
+          <button id="btn-install" class="btn-primary" type="button">Установить</button>
+        </div>
+      </section>
+
+      <!-- Экран 2: Установка -->
+      <section id="screen-installing" class="screen" aria-label="Процесс установки">
+        <div class="hero-row compact-hero">
+          <div class="hero-copy">
+            <h2 class="hero-title hero-title-sm">Установка Void Launcher</h2>
+            <p id="install-lock-hint" class="hero-subtitle"></p>
+          </div>
+        </div>
+
+        <div class="glass-card progress-card">
+          <div class="progress-header">
+            <div class="stage-indicator">
+              <span id="stage-spinner" class="stage-spinner" aria-hidden="true"></span>
+              <span id="progress-stage" class="stage-text">Распаковка файлов…</span>
+            </div>
+            <span id="progress-percent" class="percent-text">0%</span>
+          </div>
+
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div id="progress-fill" class="progress-fill" style="width: 0%;"></div>
+          </div>
+
+          <div class="step-pills">
+            <div id="step-files" class="step-pill active">
+              <span class="step-dot"></span>
+              <span>Распаковка файлов</span>
+            </div>
+            <div id="step-registry" class="step-pill">
+              <span class="step-dot"></span>
+              <span>Регистрация в системе</span>
+            </div>
+            <div id="step-shortcuts" class="step-pill">
+              <span class="step-dot"></span>
+              <span>Создание ярлыков</span>
+            </div>
+          </div>
+
+          <div id="progress-detail" class="progress-detail">Подготовка к записи файлов…</div>
+        </div>
+
+        <div class="footer-bar">
+          <button id="btn-retry-back" class="btn-soft hidden" type="button">Назад</button>
+        </div>
+      </section>
+
+      <!-- Экран 3: Готово -->
+      <section id="screen-done" class="screen" aria-label="Установка завершена">
+        <div class="hero-row">
+          <div class="hero-copy">
+            <div class="hero-title-line">
+              <h2 class="hero-title">Установка завершена!</h2>
+              <span class="done-pill">Готово</span>
+            </div>
+            <p class="hero-subtitle">Void Launcher готов к первому запуску</p>
+          </div>
+        </div>
+
+        <div class="glass-card done-card">
+          <div class="summary-row">
+            <span class="summary-label">Папка установки</span>
+            <span id="done-install-path" class="summary-value">%LocalAppData%\VoidLauncher</span>
+          </div>
+          <div class="summary-divider"></div>
+          <div class="summary-chips" id="done-shortcuts-summary">
+            <span class="summary-chip">✓ Зарегистрировано в приложениях Windows</span>
+            <span class="summary-chip">✓ Ярлык на рабочем столе</span>
+            <span class="summary-chip">✓ Ярлык в меню Пуск</span>
+          </div>
+        </div>
+
+        <div class="footer-bar footer-bar-split">
+          <button id="btn-finish-close" class="btn-soft" type="button">Закрыть</button>
+          <button id="btn-launch" class="btn-primary" type="button">Запустить Void Launcher</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

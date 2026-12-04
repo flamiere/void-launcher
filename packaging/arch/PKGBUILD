@@ -1,0 +1,46 @@
+# Maintainer: Void Launcher Team <release@voidlauncher.app>
+pkgname=void-launcher-bin
+_pkgname=void-launcher
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Void Launcher — кроссплатформенный Minecraft-лаунчер на стеке Tauri v2"
+arch=('x86_64')
+url="https://github.com/void-launcher/void-launcher"
+license=('MIT')
+provides=('void-launcher')
+conflicts=('void-launcher')
+depends=(
+  'webkit2gtk-4.1'
+  'gtk3'
+  'libayatana-appindicator'
+  'openssl'
+  'xdg-utils'
+  'hicolor-icon-theme'
+)
+optdepends=(
+  'jdk17-openjdk: запуск Minecraft версий до 1.20.4'
+  'jdk21-openjdk: запуск Minecraft 1.20.5+ и новых модпаков'
+)
+options=('!strip' '!debug')
+source=("${_pkgname}_${pkgver}_amd64.deb")
+sha256sums=('SKIP')
+
+package() {
+  local data_tar
+  data_tar="$(find "${srcdir}" -maxdepth 1 -type f -name 'data.tar.*' | head -n 1)"
+  if [[ -z "${data_tar}" ]]; then
+    local deb_file="${srcdir}/${_pkgname}_${pkgver}_amd64.deb"
+    if [[ -f "${deb_file}" ]]; then
+      bsdtar -xf "${deb_file}" -C "${srcdir}"
+      data_tar="$(find "${srcdir}" -maxdepth 1 -type f -name 'data.tar.*' | head -n 1)"
+    fi
+  fi
+
+  if [[ -z "${data_tar}" ]]; then
+    echo "Ошибка: не найден архив data.tar.* внутри .deb пакета." >&2
+    return 1
+  fi
+
+  bsdtar -xf "${data_tar}" -C "${pkgdir}"
+  chmod -R go-w "${pkgdir}"
+}
