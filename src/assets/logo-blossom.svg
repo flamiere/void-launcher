@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" shape-rendering="geometricPrecision">
+  <defs>
+    <linearGradient id="rayMainB" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6b2149"/>
+      <stop offset="55%" stop-color="#3b132b"/>
+      <stop offset="100%" stop-color="#1a0814"/>
+    </linearGradient>
+    <linearGradient id="rayAccentB" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fbcfe8"/>
+      <stop offset="100%" stop-color="#db2777"/>
+    </linearGradient>
+    <linearGradient id="ringNeonB" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff1f2"/>
+      <stop offset="35%" stop-color="#f472b6"/>
+      <stop offset="75%" stop-color="#db2777"/>
+      <stop offset="100%" stop-color="#be185d"/>
+    </linearGradient>
+    <radialGradient id="voidCoreB" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#140610"/>
+      <stop offset="78%" stop-color="#210b19"/>
+      <stop offset="100%" stop-color="#4a1637"/>
+    </radialGradient>
+    <radialGradient id="haloGlowB" cx="50%" cy="50%" r="50%">
+      <stop offset="45%" stop-color="#ec4899" stop-opacity="0.38"/>
+      <stop offset="75%" stop-color="#db2777" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#db2777" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <circle cx="128" cy="128" r="96" fill="url(#haloGlowB)"/>
+
+  <g stroke="#f472b6" stroke-width="2.2" stroke-linejoin="round" fill="url(#rayMainB)">
+    <polygon points="128,128 196,60 154,104 164,128"/>
+    <polygon points="128,128 196,60 152,102 128,92"/>
+    <polygon points="128,128 196,196 154,152 128,164"/>
+    <polygon points="128,128 196,196 152,154 164,128"/>
+    <polygon points="128,128 60,196 102,152 92,128"/>
+    <polygon points="128,128 60,196 104,154 128,164"/>
+    <polygon points="128,128 60,60 102,104 128,92"/>
+    <polygon points="128,128 60,60 104,102 92,128"/>
+  </g>
+
+  <g stroke="url(#rayAccentB)" stroke-width="2.8" stroke-linejoin="round">
+    <polygon points="128,18 147,98 128,88 109,98" fill="url(#rayMainB)"/>
+    <polyline points="128,18 128,88" stroke="#fce7f3" stroke-width="2"/>
+    <polygon points="238,128 158,147 168,128 158,109" fill="url(#rayMainB)"/>
+    <polyline points="238,128 168,128" stroke="#fce7f3" stroke-width="2"/>
+    <polygon points="128,238 109,158 128,168 147,158" fill="url(#rayMainB)"/>
+    <polyline points="128,238 128,168" stroke="#fce7f3" stroke-width="2"/>
+    <polygon points="18,128 98,109 88,128 98,147" fill="url(#rayMainB)"/>
+    <polyline points="18,128 88,128" stroke="#fce7f3" stroke-width="2"/>
+  </g>
+
+  <circle cx="128" cy="128" r="52" fill="#1a0814" stroke="#831843" stroke-width="4"/>
+  <circle cx="128" cy="128" r="48" fill="url(#voidCoreB)" stroke="url(#ringNeonB)" stroke-width="6.5"/>
+  <circle cx="128" cy="128" r="41" fill="none" stroke="#fff1f2" stroke-opacity="0.5" stroke-width="1.5"/>
+</svg>

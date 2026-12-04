@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" shape-rendering="geometricPrecision">
+  <defs>
+    <linearGradient id="rayMain" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b2667"/>
+      <stop offset="55%" stop-color="#1d1438"/>
+      <stop offset="100%" stop-color="#0d091a"/>
+    </linearGradient>
+    <linearGradient id="rayAccent" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#c4b5fd"/>
+      <stop offset="100%" stop-color="#7c3aed"/>
+    </linearGradient>
+    <linearGradient id="ringNeon" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f5f3ff"/>
+      <stop offset="35%" stop-color="#c084fc"/>
+      <stop offset="75%" stop-color="#7c3aed"/>
+      <stop offset="100%" stop-color="#a855f7"/>
+    </linearGradient>
+    <radialGradient id="voidCore" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#04030a"/>
+      <stop offset="78%" stop-color="#080514"/>
+      <stop offset="100%" stop-color="#190e36"/>
+    </radialGradient>
+    <radialGradient id="haloGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="45%" stop-color="#8b5cf6" stop-opacity="0.45"/>
+      <stop offset="72%" stop-color="#7c3aed" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#7c3aed" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Subtle outer neon aura inside safe margin -->
+  <circle cx="128" cy="128" r="96" fill="url(#haloGlow)"/>
+
+  <!-- 4 Secondary diagonal cosmic rays -->
+  <g stroke="#a78bfa" stroke-width="2.2" stroke-linejoin="round" fill="url(#rayMain)">
+    <polygon points="128,128 196,60 154,104 164,128"/>
+    <polygon points="128,128 196,60 152,102 128,92"/>
+    <polygon points="128,128 196,196 154,152 128,164"/>
+    <polygon points="128,128 196,196 152,154 164,128"/>
+    <polygon points="128,128 60,196 102,152 92,128"/>
+    <polygon points="128,128 60,196 104,154 128,164"/>
+    <polygon points="128,128 60,60 102,104 128,92"/>
+    <polygon points="128,128 60,60 104,102 92,128"/>
+  </g>
+
+  <!-- 4 Primary cardinal Void spikes -->
+  <g stroke="url(#rayAccent)" stroke-width="2.8" stroke-linejoin="round">
+    <!-- Top -->
+    <polygon points="128,18 147,98 128,88 109,98" fill="url(#rayMain)"/>
+    <polyline points="128,18 128,88" stroke="#ddd6fe" stroke-width="2"/>
+    <!-- Right -->
+    <polygon points="238,128 158,147 168,128 158,109" fill="url(#rayMain)"/>
+    <polyline points="238,128 168,128" stroke="#ddd6fe" stroke-width="2"/>
+    <!-- Bottom -->
+    <polygon points="128,238 109,158 128,168 147,158" fill="url(#rayMain)"/>
+    <polyline points="128,238 128,168" stroke="#ddd6fe" stroke-width="2"/>
+    <!-- Left -->
+    <polygon points="18,128 98,109 88,128 98,147" fill="url(#rayMain)"/>
+    <polyline points="18,128 88,128" stroke="#ddd6fe" stroke-width="2"/>
+  </g>
+
+  <!-- Event horizon double neon ring + deep singularity core -->
+  <circle cx="128" cy="128" r="52" fill="#070510" stroke="#4c1d95" stroke-width="4"/>
+  <circle cx="128" cy="128" r="48" fill="url(#voidCore)" stroke="url(#ringNeon)" stroke-width="6.5"/>
+  <circle cx="128" cy="128" r="41" fill="none" stroke="#f5f3ff" stroke-opacity="0.45" stroke-width="1.5"/>
+</svg>

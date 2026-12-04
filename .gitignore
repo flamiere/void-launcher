@@ -1,0 +1,6 @@
+/target
+/src-tauri/target
+/src-installer/target
+node_modules/
+.DS_Store
+*.part.*

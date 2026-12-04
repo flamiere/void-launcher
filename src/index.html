@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="misty-stage">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Void Launcher</title>
+  <script>
+    try {
+      const savedTheme = localStorage.getItem("vb_layout_theme");
+      if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+</head>
+<body>
+  <div class="window-shell">
+    <div class="stage-backdrop"></div>
+    <canvas id="sakura-canvas"></canvas>
+
+    <header class="titlebar" data-tauri-drag-region>
+      <div class="titlebar-brand" data-tauri-drag-region>
+        <span class="brand-logo-mark"><img src="assets/logo.svg" class="brand-logo-img" alt="Void"></span>
+        <span class="brand-title-text">Void Launcher</span>
+        <span class="titlebar-badge" id="misty-hud-pill">FABRIC • MC 1.21.4</span>
+      </div>
+      <div class="win-controls">
+        <button class="btn-soft" id="btn-cycle-theme" title="Сменить макет и тему" style="padding: 5px 12px; font-size: 11px;"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg><span>Misty Stage</span></button>
+        <button class="win-btn win-min" id="btn-min" title="Свернуть"><svg class="vb-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+        <button class="win-btn win-max" id="btn-max" title="Развернуть"><svg class="vb-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/></svg></button>
+        <button class="win-btn win-close close" id="btn-close" title="Закрыть"><svg class="vb-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar">
+        <div class="sidebar-top-group">
+          <div class="rail-brand-badge" title="Void Launcher"><img src="assets/logo.svg" class="brand-logo-img" alt="Void"></div>
+
+          <div class="account-card" id="open-account-modal" title="Сменить аккаунт">
+            <div class="avatar-box" id="sidebar-avatar"><svg class="vb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
+            <div class="account-meta">
+              <div style="font-weight: 800; font-size: 13px;" id="sidebar-username">Player</div>
+              <div style="font-size: 11px; color: var(--accent-deep); font-weight: 700;" id="sidebar-acc-type">Offline профиль</div>
+            </div>
+          </div>
+
+          <nav class="nav-list" id="main-nav-list">
+            <span class="m3-nav-indicator" id="main-nav-indicator"></span>
+            <button class="nav-item active" data-tab="home" title="Главная и сборки">
+              <span class="nav-ico"><svg class="vb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span>
+              <span class="nav-txt">Главная и сборки</span>
+            </button>
+            <button class="nav-item" data-tab="mods" title="Каталог контента">
+              <span class="nav-ico"><svg class="vb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z"/></svg></span>
+              <span class="nav-txt">Каталог контента</span>
+            </button>
+            <button class="nav-item" data-tab="skins" title="Скин (3D-просмотр)">
+              <span class="nav-ico"><svg class="vb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+              <span class="nav-txt">Скин (3D)</span>
+            </button>
+            <button class="nav-item" data-tab="console" title="Консоль JVM">
+              <span class="nav-ico"><svg class="vb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></span>
+              <span class="nav-txt">Консоль JVM</span>
+            </button>
+            <button class="nav-item" data-tab="settings" title="Настройки и темы">
+              <span class="nav-ico"><svg class="vb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+              <span class="nav-txt">Настройки</span>
+            </button>
+          </nav>
+        </div>
+
+        <div class="bloom-card sidebar-footer-card sidebar-telemetry-card" id="sidebar-telemetry-card">
+          <div class="telemetry-row">
+            <span class="telemetry-dot ready" id="sidebar-java-dot"></span>
+            <span class="telemetry-java-txt" id="sidebar-java-status">Java —</span>
+          </div>
+          <div class="telemetry-sub" id="sidebar-ram-status">RAM —</div>
+          <div class="telemetry-sub" id="sidebar-content-status">Моды — • —</div>
+        </div>
+      </aside>
+
+      <main class="content-area">
+        <div class="misty-back-bar">
+          <button class="btn-soft" id="btn-misty-back">• НАЗАД НА ГЛАВНУЮ</button>
+        </div>
+
+        <section class="tab-panel active" id="tab-home">
+          <!-- Полноэкранная сцена Misty Stage -->
+          <div class="misty-hero-stage" id="misty-hero-stage">
+            <div class="misty-screenshot-layer" id="misty-screenshot-layer"></div>
+            <div class="misty-screenshot-scrim" id="misty-screenshot-scrim"></div>
+            <div class="misty-hero-content">
+              <div class="misty-eyebrow" id="misty-hero-eyebrow">
+                <span class="misty-dot"></span>
+                <span id="misty-hero-tag">АКТИВНАЯ СБОРКА • FABRIC 1.21.4</span>
+              </div>
+              <h1 class="misty-hero-title" id="misty-hero-title">VOID LAUNCHER</h1>
+              <div class="misty-telemetry-chips" id="misty-telemetry-chips"></div>
+              <div class="misty-hero-actions">
+                <button class="btn-primary misty-play-trigger" id="misty-play-btn"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg><span>ИГРАТЬ</span></button>
+                <button class="btn-soft misty-stop-trigger" id="misty-stop-btn" style="display: none;"><svg class="vb-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span>ОТМЕНА</span></button>
+                <button class="btn-soft misty-cfg-trigger" id="misty-inspect-btn"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg><span>СОСТАВ</span></button>
+              </div>
+            </div>
+
+            <div class="misty-bottom-hud">
+              <div class="misty-bottom-left">
+                <button class="btn-soft" id="misty-new-shortcut"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>СБОРКА</span></button>
+                <button class="btn-soft" id="misty-mrpack-shortcut" title="Импорт .mrpack или CurseForge .zip"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg><span>ИМПОРТ</span></button>
+                <div class="misty-profile-pills" id="misty-profile-pills"></div>
+              </div>
+              <div class="misty-bottom-right">
+                <button class="btn-soft" id="misty-theme-shortcut"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg><span>СМЕНИТЬ ТЕМУ</span></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Стандартный / Bento / Tactical / Deck вид вкладки сборок -->
+          <div class="standard-home-view">
+            <section class="home-spotlight" id="home-spotlight">
+              <div class="spotlight-backdrop" id="spotlight-backdrop"></div>
+              <div class="spotlight-scrim"></div>
+              <div class="spotlight-inner">
+                <div class="spotlight-top">
+                  <span class="spotlight-eyebrow">АКТИВНАЯ СБОРКА</span>
+                  <div class="spotlight-badges">
+                    <span class="titlebar-badge" id="spotlight-mc-chip">MC —</span>
+                    <span class="titlebar-badge" id="spotlight-loader-chip">—</span>
+                    <span class="titlebar-badge" id="spotlight-modrinth-chip" style="display: none;">Modrinth</span>
+                    <span class="titlebar-badge" id="spotlight-status-chip" style="display: none;">—</span>
+                  </div>
+                </div>
+                <h1 class="spotlight-title" id="spotlight-title">—</h1>
+                <div class="spotlight-telemetry-row" id="spotlight-telemetry-chips"></div>
+                <div class="spotlight-actions">
+                  <button class="btn-primary spotlight-play-btn" id="spotlight-play-btn"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg><span>ИГРАТЬ</span></button>
+                  <button class="btn-soft" id="spotlight-inspect-btn"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg><span>Состав</span></button>
+                </div>
+              </div>
+            </section>
+
+            <div class="home-grid-header">
+              <h3 style="font-weight: 800;">Ваши сборки</h3>
+              <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button class="btn-soft" id="btn-import-mrpack"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg><span>Импорт .mrpack / .zip</span></button>
+                <button class="btn-soft" id="btn-new-profile"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Новая сборка</span></button>
+              </div>
+            </div>
+            <div class="card-grid" id="profiles-grid"></div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="tab-mods">
+          <div class="modrinth-toolbar">
+            <div class="catalog-provider-tabs" id="catalog-provider-tabs" role="tablist" aria-label="Источник каталога">
+              <button type="button" class="catalog-provider-tab active" data-provider-tab="all">
+                <span>Все источники</span>
+                <span class="provider-badge-mr">MR</span>
+                <span class="provider-badge-cf">CF</span>
+              </button>
+              <button type="button" class="catalog-provider-tab" data-provider-tab="modrinth">
+                <span class="provider-badge-mr">MR</span>
+                <span>Modrinth</span>
+              </button>
+              <button type="button" class="catalog-provider-tab" data-provider-tab="curseforge">
+                <span class="provider-badge-cf">CF</span>
+                <span>CurseForge</span>
+                <span class="cf-status-dot" id="cf-tab-status-dot" title="Статус API CurseForge"></span>
+              </button>
+            </div>
+            <div class="modrinth-search-row">
+              <input class="input-bloom" id="modrinth-query" style="flex: 1;" placeholder="Поиск в каталоге (Modrinth + CurseForge: Sodium, Iris, Create)..." />
+              <select class="select-bloom" id="modrinth-type">
+                <option value="mod">Моды</option>
+                <option value="modpack">Сборки (Modpacks)</option>
+                <option value="shader">Шейдеры</option>
+                <option value="resourcepack">Ресурспаки</option>
+              </select>
+              <button class="btn-primary" id="btn-search-modrinth">Найти</button>
+            </div>
+
+            <div class="modrinth-filters-row" id="modrinth-filters-bar">
+              <select class="select-bloom modrinth-filter-select" id="modrinth-sort" title="Сортировка">
+                <option value="relevance">Сортировка: По релевантности</option>
+                <option value="downloads">По загрузкам</option>
+                <option value="follows">По подписчикам</option>
+                <option value="updated">Недавно обновлённые</option>
+                <option value="newest">Сначала новые</option>
+              </select>
+
+              <select class="select-bloom modrinth-filter-select" id="modrinth-category" title="Категория">
+                <option value="all">Все категории</option>
+              </select>
+
+              <select class="select-bloom modrinth-filter-select" id="modrinth-env" title="Среда работы">
+                <option value="all">Среда: Любая</option>
+                <option value="client">Клиент</option>
+                <option value="server">Сервер</option>
+                <option value="both">Клиент и сервер</option>
+              </select>
+
+              <select class="select-bloom modrinth-filter-select" id="modrinth-compat" title="Фильтр версии и загрузчика">
+                <option value="profile">Под текущую сборку</option>
+                <option value="any">Все версии и загрузчики</option>
+              </select>
+
+              <select class="select-bloom modrinth-filter-select" id="modrinth-provider" title="Источник модов" style="display: none;">
+                <option value="all">Источники: Все (MR + CF)</option>
+                <option value="modrinth">Только Modrinth</option>
+                <option value="curseforge">Только CurseForge</option>
+              </select>
+
+              <button class="btn-soft" id="btn-reset-modrinth-filters" type="button" style="display: none; padding: 7px 12px; font-size: 12px;">Сбросить фильтры</button>
+            </div>
+            <div id="downloads-detected-bar" class="downloads-detected-bar" style="display: none;"></div>
+          </div>
+
+          <div id="modrinth-browser-view" class="modrinth-split-view">
+            <div id="modrinth-results" class="mod-results-list"></div>
+            <div id="modrinth-detail-pane" class="mod-detail-pane">
+              <div class="mod-detail-empty">Выберите мод из списка слева, чтобы открыть его страницу с описанием и версиями.</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="tab-skins">
+          <div class="skin-workspace">
+            <div class="bloom-card skin-stage-left">
+              <div class="skin-canvas-wrap">
+                <canvas id="skin-canvas" width="260" height="330"></canvas>
+              </div>
+              <div class="skin-controls">
+                <div class="skin-ctrl-group">
+                  <span class="skin-ctrl-label">Анимация</span>
+                  <div class="skin-segmented">
+                    <button type="button" class="btn-soft active-toggle-btn" data-skin-anim="idle">Стойка</button>
+                    <button type="button" class="btn-soft" data-skin-anim="walk">Ходьба</button>
+                    <button type="button" class="btn-soft" data-skin-anim="run">Бег</button>
+                  </div>
+                </div>
+                <div class="skin-ctrl-row">
+                  <div class="skin-ctrl-group" style="flex:1;">
+                    <span class="skin-ctrl-label">Руки</span>
+                    <div class="skin-segmented">
+                      <button type="button" class="btn-soft active-toggle-btn" data-skin-model="classic">Steve</button>
+                      <button type="button" class="btn-soft" data-skin-model="slim">Alex</button>
+                    </div>
+                  </div>
+                  <div class="skin-ctrl-group">
+                    <span class="skin-ctrl-label">Плащ</span>
+                    <button type="button" class="btn-soft" id="btn-toggle-cape" aria-pressed="false">Выкл</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="skin-stage-right">
+              <div class="bloom-card" style="display:flex; flex-direction:column; gap:10px;">
+                <h3 style="font-weight:800; color:var(--accent-deep);">Пользовательский скин (.PNG)</h3>
+                <p style="font-size:12px; color:var(--text-muted); line-height:1.45;">
+                  Загрузите файл скина <code>64×64</code> или <code>64×32</code> в формате PNG для активного аккаунта или потяните 3D-модель мышью для вращения.
+                </p>
+                <input type="file" id="skin-file-fallback" accept="image/png" style="display:none;" />
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button type="button" class="btn-primary" id="btn-upload-skin-png"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>Загрузить .png</span></button>
+                  <button type="button" class="btn-soft" id="btn-reset-skin-preview">Сбросить скин</button>
+                </div>
+              </div>
+
+              <div class="bloom-card" style="display:flex; flex-direction:column; gap:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <h3 style="font-weight:800;">Быстрое переключение аккаунтов</h3>
+                  <button type="button" class="btn-soft" id="btn-switch-ely" style="padding:6px 12px; font-size:12px;"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Менеджер аккаунтов</span></button>
+                </div>
+                <div class="skin-accounts-list" id="skin-accounts-list"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="tab-console">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <h3 style="font-weight: 800;">Консоль JVM</h3>
+              <div class="console-source-tabs">
+                <button type="button" class="btn-soft active-toggle-btn" data-console-source="live" style="padding: 5px 10px; font-size: 11px;">Live</button>
+                <button type="button" class="btn-soft" data-console-source="latest" style="padding: 5px 10px; font-size: 11px;">latest.log</button>
+                <button type="button" class="btn-soft" data-console-source="crash" style="padding: 5px 10px; font-size: 11px;">Последний crash-report</button>
+              </div>
+            </div>
+            <div class="console-toolbar">
+              <input class="input-bloom" id="console-search" placeholder="Поиск по логу..." style="padding: 6px 12px; font-size: 12px; min-width: 170px;" />
+              <div class="console-level-filters">
+                <button class="btn-soft active-toggle-btn" data-log-level="all" style="padding: 6px 10px; font-size: 11px;">Все</button>
+                <button class="btn-soft" data-log-level="warn" style="padding: 6px 10px; font-size: 11px;">WARN</button>
+                <button class="btn-soft" data-log-level="error" style="padding: 6px 10px; font-size: 11px;">ERROR</button>
+              </div>
+              <button class="btn-soft" id="btn-console-crash-doctor" style="padding: 6px 12px; font-size: 12px;" title="Проанализировать сбой и сформировать отчёт"><svg class="vb-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg><span>Crash Doctor</span></button>
+              <button class="btn-soft" id="btn-copy-console" style="padding: 6px 12px; font-size: 12px;">Копировать</button>
+              <button class="btn-soft" id="btn-upload-mclogs" style="padding: 6px 12px; font-size: 12px;">Загрузить на mclo.gs</button>
+              <button class="btn-soft" id="btn-clear-console" style="padding: 6px 12px; font-size: 12px;">Очистить</button>
+            </div>
+          </div>
+          <div class="console-box" id="console-output">[Void Launcher] Готов к запуску Minecraft...</div>
+        </section>
+
+        <section class="tab-panel" id="tab-settings">
+          <div class="bloom-card" style="display: flex; flex-direction: column; gap: 12px;">
+            <h3 style="font-weight: 800;">Макет и тема оформления лаунчера</h3>
+            <div class="theme-grid" id="theme-selector-grid">
+              <button class="theme-option" data-theme-id="misty-stage">
+                <div class="theme-swatches">
+                  <span class="theme-dot" style="background:#111319;"></span>
+                  <span class="theme-dot" style="background:#263937;"></span>
+                  <span class="theme-dot" style="background:#7f6df2;"></span>
+                </div>
+                <div style="font-weight:800; font-size:14px;">Misty Stage</div>
+                <div style="font-size:11px; color:var(--text-muted);">Полноэкранная сцена, левый док иконок, живая телеметрия и фон из скриншотов сборки</div>
+              </button>
+
+              <button class="theme-option" data-theme-id="cyber-tactical">
+                <div class="theme-swatches">
+                  <span class="theme-dot" style="background:#07070b;"></span>
+                  <span class="theme-dot" style="background:#191528;"></span>
+                  <span class="theme-dot" style="background:#a855f7;"></span>
+                </div>
+                <div style="font-weight:800; font-size:14px;">CyberNoir HUD</div>
+                <div style="font-size:11px; color:var(--text-muted);">Скошенные углы, правая боковая панель навигации, Spotlight сборки и нижний док запуска</div>
+              </button>
+
+              <button class="theme-option" data-theme-id="bento-studio">
+                <div class="theme-swatches">
+                  <span class="theme-dot" style="background:#fff5f8;"></span>
+                  <span class="theme-dot" style="background:#fbd3e0;"></span>
+                  <span class="theme-dot" style="background:#e6678c;"></span>
+                </div>
+                <div style="font-weight:800; font-size:14px;">Void Bento</div>
+                <div style="font-size:11px; color:var(--text-muted);">Светлая тема, верхняя пилюля-навигация, Spotlight + Bento-сетка сборок и парящий нижний док</div>
+              </button>
+
+              <button class="theme-option" data-theme-id="console-deck">
+                <div class="theme-swatches">
+                  <span class="theme-dot" style="background:#131715;"></span>
+                  <span class="theme-dot" style="background:#26352c;"></span>
+                  <span class="theme-dot" style="background:#56b881;"></span>
+                </div>
+                <div style="font-weight:800; font-size:14px;">Console Deck</div>
+                <div style="font-size:11px; color:var(--text-muted);">Компактная нижняя панель навигации и запуска с Spotlight и консольной сеткой сборок</div>
+              </button>
+            <button class="theme-option" data-theme-id="misty-stage-custom">
+                <div class="theme-swatches">
+                  <span class="theme-dot" style="background:#111319;"></span>
+                  <span class="theme-dot" style="background:#263937;"></span>
+                  <span class="theme-dot" style="background:#7f6df2;"></span>
+                </div>
+                <div style="font-weight:800; font-size:14px;">Misty Stage Custom</div>
+                <div style="font-size:11px; color:var(--text-muted);">Полноэкранная сцена Misty Stage со своим фоном (JPG/PNG/WebP/GIF) и автоподбором палитры</div>
+              </button>
+            </div>
+          </div>
+
+          <div class="settings-columns">
+            <div class="settings-col">
+              <div class="bloom-card" style="display: flex; flex-direction: column; gap: 14px;">
+                <h3 style="font-weight: 800;">Параметры JVM и окна игры</h3>
+                <label style="font-size: 13px; font-weight: 700;">
+                  Выделенная оперативная память (ОЗУ): <span id="ram-label" style="color: var(--accent-deep);">4096 МБ (4.0 ГБ)</span>
+                  <input type="range" id="ram-slider" min="1024" max="16384" step="512" value="4096" style="width: 100%; margin-top: 6px; accent-color: var(--accent);" />
+                </label>
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                  <div class="res-presets-row">
+                    <span style="font-size: 12px; font-weight: 700; color: var(--text-muted);">Пресеты окна:</span>
+                    <button type="button" class="btn-soft" data-res-preset="1280x720" style="padding: 5px 10px; font-size: 11px;">1280×720</button>
+                    <button type="button" class="btn-soft" data-res-preset="1920x1080" style="padding: 5px 10px; font-size: 11px;">1920×1080</button>
+                    <button type="button" class="btn-soft" data-res-preset="fullscreen" style="padding: 5px 10px; font-size: 11px;">Полноэкранный</button>
+                  </div>
+                  <div style="display: flex; gap: 10px;">
+                    <input class="input-bloom" id="win-width" type="number" value="1280" placeholder="Ширина" style="flex: 1; min-width: 0;" />
+                    <input class="input-bloom" id="win-height" type="number" value="720" placeholder="Высота" style="flex: 1; min-width: 0;" />
+                  </div>
+                </div>
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; cursor: pointer;">
+                  <input type="checkbox" id="chk-fullscreen" style="accent-color: var(--accent); width: 16px; height: 16px;" />
+                  <span>Запускать игру в полноэкранном режиме</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; cursor: pointer;">
+                  <input type="checkbox" id="chk-close-on-launch" style="accent-color: var(--accent); width: 16px; height: 16px;" />
+                  <span>Скрывать лаунчер во время работы игры</span>
+                </label>
+                <button class="btn-primary" id="btn-save-settings" style="align-self: flex-start;">Сохранить настройки</button>
+              </div>
+            </div>
+
+            <div class="settings-col">
+              <div class="bloom-card" style="display: flex; flex-direction: column; gap: 12px;">
+                <h3 style="font-weight: 800;">Хранилище и сеть</h3>
+                <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
+                  <span style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Папка сборок (instances)</span>
+                  <div class="storage-path-row">
+                    <code id="storage-instances-path" class="storage-path-code">—</code>
+                    <button type="button" class="btn-soft" id="btn-open-instances-root" style="padding: 6px 12px; font-size: 12px; flex-shrink: 0;">Открыть</button>
+                  </div>
+                </div>
+                <div id="storage-size-summary" style="font-size: 12px; color: var(--text-muted); font-weight: 700;">
+                  Сборки: — • Кэш: —
+                </div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                  <button type="button" class="btn-soft" id="btn-clear-cache">Очистить кэш</button>
+                  <button type="button" class="btn-soft" id="btn-settings-verify-integrity">Проверить целостность активной сборки</button>
+                </div>
+              </div>
+
+              <div class="bloom-card" style="display: flex; flex-direction: column; gap: 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+                  <h3 style="font-weight: 800;">Интеграция CurseForge API</h3>
+                  <span class="titlebar-badge" id="cf-key-status">Не настроен</span>
+                </div>
+                <p style="font-size: 12px; color: var(--text-muted); line-height: 1.45;">
+                  Укажите ваш <code>x-api-key</code> от CurseForge Console (или задайте переменную окружения <code>CURSEFORGE_API_KEY</code>) для объединённого поиска и установки модов с CurseForge. Ключ хранится локально в защищённом файле <code>credentials.json</code>.
+                </p>
+                <div style="display: flex; gap: 8px;">
+                  <input class="input-bloom" id="cf-api-key-input" type="password" style="flex: 1; min-width: 0;" placeholder="Вставьте x-api-key CurseForge..." />
+                  <button class="btn-soft" id="btn-save-cf-key">Сохранить ключ</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <footer class="launch-dock">
+      <div class="dock-select-wrap" style="display: flex; align-items: center; gap: 12px;">
+        <select class="select-bloom" id="dock-profile-select" style="min-width: 220px; font-weight: 700;"></select>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-capsule-inner">
+          <span class="progress-cloud-ico"><svg class="vb-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg></span>
+          <div style="flex: 1; min-width: 0;">
+            <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; gap: 8px;">
+              <span id="progress-stage" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Готов к запуску</span>
+              <span id="progress-detail" style="color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></span>
+            </div>
+            <div class="progress-bar-bg" style="margin-top: 5px;">
+              <div class="progress-bar-fill" id="progress-fill"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dock-play-wrap" style="display: flex; gap: 10px;">
+        <button class="btn-soft" id="btn-stop" style="display: none;">Стоп</button>
+        <button class="btn-primary" id="btn-play"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg><span>ИГРАТЬ</span></button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Модалки -->
+  <div class="modal-backdrop" id="account-modal">
+    <div class="modal-card account-manager-card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="font-weight: 800; color: var(--accent-deep); font-size: 18px;"><svg class="vb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Менеджер аккаунтов</span></h3>
+        <button class="win-btn" id="close-acc-modal"><svg class="vb-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      </div>
+
+      <div style="font-size: 12px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.6px;">
+        Сохранённые аккаунты
+      </div>
+      <div class="accounts-list" id="accounts-list"></div>
+
+      <div style="border-top: 1px solid var(--glass-border); padding-top: 12px; display: flex; flex-direction: column; gap: 10px;">
+        <div class="acc-auth-tabs">
+          <button class="insp-tab active" data-acc-tab="microsoft"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Microsoft (Лицензия)</span></button>
+          <button class="insp-tab" data-acc-tab="elyby"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span>Ely.by</span></button>
+          <button class="insp-tab" data-acc-tab="offline"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="15" y1="13" x2="15.01" y2="13"/><line x1="18" y1="11" x2="18.01" y2="11"/><rect x="2" y="6" width="20" height="12" rx="4"/></svg><span>Offline</span></button>
+        </div>
+
+        <!-- Вкладка Microsoft -->
+        <div class="acc-auth-pane active" id="acc-pane-microsoft">
+          <p style="font-size: 12px; color: var(--text-muted); line-height: 1.45;">
+            Официальный вход через Microsoft / Xbox Live с автоматическим обновлением токена и загрузкой лицензионного скина.
+          </p>
+          <details style="font-size: 12px; color: var(--text-muted);">
+            <summary style="cursor:pointer; font-weight:700;">Дополнительно: свой Azure Client ID (необязательно)</summary>
+            <input class="input-bloom" id="ms-custom-client-id" style="width:100%; margin-top:6px;" placeholder="Оставьте пустым для стандартного Client ID" />
+          </details>
+          <button class="btn-primary" id="btn-start-ms-auth" style="align-self: flex-start;"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Войти через Microsoft</span></button>
+
+          <div class="ms-device-box" id="ms-device-box" style="display:none;">
+            <div style="font-size: 12px; font-weight: 700;">
+              1. Откройте страницу Microsoft и введите код подтверждения:
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <code class="ms-code-badge" id="ms-user-code">---- ----</code>
+              <button class="btn-soft" id="btn-copy-ms-code"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Скопировать код</span></button>
+              <button class="btn-primary" id="btn-open-ms-url" style="padding: 8px 14px; font-size: 12px;"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span>Открыть в браузере</span></button>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:4px;">
+              <span id="ms-auth-status" style="font-size: 12px; color: var(--accent-deep); font-weight: 700;">Ожидание подтверждения в браузере...</span>
+              <button class="btn-danger-soft" id="btn-cancel-ms-auth" style="padding: 5px 10px;">Отмена</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Вкладка Ely.by -->
+        <div class="acc-auth-pane" id="acc-pane-elyby">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input class="input-bloom" id="ely-login" style="flex:1; min-width:160px;" placeholder="Никнейм или Email Ely.by" />
+            <input class="input-bloom" id="ely-pass" type="password" style="flex:1; min-width:160px;" placeholder="Пароль Ely.by" />
+            <button class="btn-primary" id="submit-ely">Войти</button>
+          </div>
+        </div>
+
+        <!-- Вкладка Offline -->
+        <div class="acc-auth-pane" id="acc-pane-offline">
+          <div style="display:flex; gap:8px;">
+            <input class="input-bloom" id="offline-username" style="flex:1;" placeholder="Игровой никнейм" />
+            <button class="btn-primary" id="submit-offline">Добавить</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="profile-modal">
+    <div class="modal-card">
+      <h3 style="font-weight: 800; color: var(--accent-deep);">Создать сборку</h3>
+      <input class="input-bloom" id="prof-name" placeholder="Название (например: Cozy 1.21.4)" />
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <label for="prof-mc-select" style="font-size: 12px; font-weight: 700; color: var(--text-muted);">Версия Minecraft</label>
+          <label style="display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-muted); cursor: pointer;">
+            <input type="checkbox" id="prof-show-snapshots" style="accent-color: var(--accent);" />
+            <span>Снапшоты</span>
+          </label>
+        </div>
+        <select class="select-bloom" id="prof-mc-select">
+          <option value="1.21.4">1.21.4</option>
+        </select>
+        <input class="input-bloom" id="prof-mc" value="1.21.4" placeholder="Или введите вручную (напр. 1.21.4)" style="font-size: 12px; padding: 7px 12px;" />
+      </div>
+      <select class="select-bloom" id="prof-loader">
+        <option value="fabric">Fabric</option>
+        <option value="vanilla">Vanilla</option>
+        <option value="neoforge">NeoForge</option>
+        <option value="forge">Forge</option>
+      </select>
+      <div id="prof-loader-ver-wrap" style="display: flex; flex-direction: column; gap: 6px;">
+        <label for="prof-loader-ver" style="font-size: 12px; font-weight: 700; color: var(--text-muted);">Версия загрузчика</label>
+        <select class="select-bloom" id="prof-loader-ver">
+          <option value="">Автоматически (рекомендуемая)</option>
+        </select>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <label for="prof-copy-options" style="font-size: 12px; font-weight: 700; color: var(--text-muted);">
+          Перенести настройки (options.txt)
+        </label>
+        <select class="select-bloom" id="prof-copy-options">
+          <option value="">Не переносить (стандартные)</option>
+        </select>
+      </div>
+      <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px;">
+        <button class="btn-soft" id="close-prof-modal">Отмена</button>
+        <button class="btn-primary" id="submit-prof">Создать</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="mrpack-options-modal">
+    <div class="modal-card">
+      <h3 style="font-weight: 800; color: var(--accent-deep);">Импорт сборки .mrpack</h3>
+      <div id="mrpack-file-label" style="font-size: 12px; color: var(--text-muted); word-break: break-all;"></div>
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <label for="mrpack-copy-options" style="font-size: 12px; font-weight: 700; color: var(--text-muted);">
+          Перенести настройки (options.txt)
+        </label>
+        <select class="select-bloom" id="mrpack-copy-options">
+          <option value="">Не переносить (из архива / стандартные)</option>
+        </select>
+      </div>
+      <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px;">
+        <button class="btn-soft" id="close-mrpack-options-modal">Отмена</button>
+        <button class="btn-primary" id="submit-mrpack-import">Импортировать</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="inspector-modal">
+    <div class="modal-card inspector-modal-card">
+      <div class="inspector-modal-header">
+        <div class="insp-header-top">
+          <div style="min-width: 0; flex: 1;">
+            <div style="display:flex; align-items:center; gap:8px; min-width: 0;">
+              <span id="insp-icon" class="insp-profile-ico"><svg class="vb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg></span>
+              <h3 id="insp-title" style="font-weight:800; color:var(--accent-deep); font-size:18px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Сборка</h3>
+              <span id="insp-loader" class="titlebar-badge" style="flex-shrink:0;">FABRIC</span>
+            </div>
+            <div id="insp-subtitle" style="font-size:12px; color:var(--text-muted); margin-top:4px;">Minecraft 1.21.4 • 0 МБ</div>
+          </div>
+          <button class="win-btn insp-close-corner" id="close-insp-modal" title="Закрыть"><svg class="vb-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        </div>
+        <div class="insp-header-actions">
+          <button class="btn-soft" id="insp-verify-integrity" title="Проверить и восстановить файлы игры и модов"><span>Проверить целостность</span></button>
+          <button class="btn-soft" id="insp-export-mrpack" title="Экспортировать сборку в .mrpack"><span>Экспорт .mrpack</span></button>
+          <button class="btn-soft" id="insp-open-folder"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Папка</span></button>
+          <button class="btn-danger-soft" id="insp-delete-profile"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Удалить с ПК</span></button>
+        </div>
+      </div>
+
+      <div id="insp-conflicts-banner" class="conflict-banner" style="display:none;"></div>
+      <div class="modrinth-update-panel" id="insp-update-panel"></div>
+
+      <div class="inspector-tabs" id="inspector-tabs-bar">
+        <span class="m3-tab-indicator" id="insp-tab-indicator"></span>
+        <button class="insp-tab active" data-cat="mod"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z"/></svg><span>Моды (<span id="cnt-mod">0</span>)</span></button>
+        <button class="insp-tab" data-cat="shader"><svg class="vb-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg><span>Шейдеры (<span id="cnt-shader">0</span>)</span></button>
+        <button class="insp-tab" data-cat="resourcepack"><svg class="vb-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg><span>Ресурспаки (<span id="cnt-resourcepack">0</span>)</span></button>
+        <button class="insp-tab" data-cat="world"><svg class="vb-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span>Миры (<span id="cnt-world">0</span>)</span></button>
+        <button class="insp-tab" data-cat="settings"><span>Настройки JVM</span></button>
+      </div>
+
+      <div class="inspector-list" id="insp-items-list"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="confirm-delete-modal">
+    <div class="modal-card">
+      <h3 style="font-weight:800; color:#e25b7e;">Удалить сборку полностью с ПК?</h3>
+      <p id="del-confirm-text" style="font-size:13px; color:var(--text-muted); line-height:1.45;">
+        Папка сборки со всеми модами, шейдерами, настройками и мирами будет удалена без возможности восстановления.
+      </p>
+      <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:8px;">
+        <button class="btn-soft" id="cancel-del-prof">Отмена</button>
+        <button class="btn-danger" id="confirm-del-prof"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Удалить навсегда</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="confirm-action-modal">
+    <div class="modal-card">
+      <h3 id="confirm-action-title" style="font-weight:800; color:var(--accent-deep);">Подтверждение</h3>
+      <p id="confirm-action-text" style="font-size:13px; color:var(--text-muted); line-height:1.45;"></p>
+      <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:8px;">
+        <button class="btn-soft" id="confirm-action-cancel">Отмена</button>
+        <button class="btn-danger" id="confirm-action-ok">Подтвердить</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="crash-doctor-modal">
+    <div class="modal-card crash-modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+        <h3 style="font-weight:800; color:#f87171; font-size:18px;">Crash Doctor — Диагностика сбоя</h3>
+        <button class="win-btn" id="close-crash-modal"><svg class="vb-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      </div>
+      <div id="crash-summary" style="font-weight:800; font-size:15px;"></div>
+      <div id="crash-meta-row" class="crash-meta-row" style="display:none;"></div>
+      <div id="crash-advice" style="font-size:13px; color:var(--text-muted); line-height:1.45;"></div>
+      <div id="crash-suspects" style="display:none; flex-wrap:wrap; gap:6px;"></div>
+      <pre id="crash-excerpt" class="crash-excerpt"></pre>
+      <div style="display:flex; gap:8px; justify-content:space-between; flex-wrap:wrap; margin-top:4px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-soft" id="crash-copy-report">Копировать отчёт</button>
+          <button class="btn-soft" id="crash-upload-mclogs">Загрузить на mclo.gs</button>
+          <button class="btn-soft" id="crash-open-console">Открыть консоль</button>
+        </div>
+        <button class="btn-primary" id="crash-fix-action" style="display:none;">Исправить</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="gallery-lightbox-modal">
+    <div class="lightbox-modal">
+      <button class="win-btn lightbox-close" id="close-lightbox-modal"><svg class="vb-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      <img id="lightbox-img" src="" alt="" />
+      <div id="lightbox-caption" class="lightbox-caption"></div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+  <div id="dropzone-overlay" class="dropzone-overlay">
+    <div class="dropzone-box">
+      <div style="font-size: 20px; font-weight: 800; color: var(--accent-deep);">Перетащите файл в Void Launcher</div>
+      <div style="font-size: 13px; color: var(--text-muted); margin-top: 6px;">Поддерживаются сборки .mrpack / CurseForge .zip, моды .jar, шейдеры и ресурспаки</div>
+    </div>
+  </div>
+
+  <script src="skin3d.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
