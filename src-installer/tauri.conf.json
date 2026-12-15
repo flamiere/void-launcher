@@ -1,7 +1,7 @@
 {
   "$schema": "../src-tauri/gen/schemas/desktop-schema.json",
   "productName": "Void Launcher Setup",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "identifier": "app.void.installer",
   "build": {
     "frontendDist": "./ui"

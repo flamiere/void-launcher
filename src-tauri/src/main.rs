@@ -47,12 +47,13 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::fs;
-use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::io::BufReader;
 use tokio::process::Command;
 use tokio::sync::{mpsc, oneshot, Mutex};
 use utils::{
-    atomic_write_bytes, base_dir, cleanup_stale_part_files, http_client, is_safe_http_url,
-    launch_trace, reset_launch_trace, sanitize_single_segment, CancelToken,
+    atomic_write_bytes, base_dir, cleanup_stale_part_files, configure_no_window, http_client,
+    is_safe_http_url, launch_trace, read_lossy_line, reset_launch_trace, sanitize_single_segment,
+    split_jvm_args, CancelToken,
 };
 use uuid::Uuid;
 
@@ -130,7 +131,7 @@ async fn save_state_to_disk(mut st: LauncherState, curseforge_api_key: Option<St
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
-                let _ = std::fs::set_permissions(&cpath, std::fs::Permissions::from_mode(0o600));
+                let _ = fs::set_permissions(&cpath, std::fs::Permissions::from_mode(0o600)).await;
             }
         }
     }
@@ -275,7 +276,10 @@ async fn copy_profile_options(source_profile_id: &str, target_profile_id: &str) 
     let src_dir = base_dir().join("instances").join(source_profile_id);
     let dst_dir = base_dir().join("instances").join(target_profile_id);
 
-    if !src_dir.join("options.txt").exists() {
+    if !fs::try_exists(src_dir.join("options.txt"))
+        .await
+        .unwrap_or(false)
+    {
         return Err("В выбранной сборке не найден файл options.txt".to_string());
     }
 
@@ -285,7 +289,7 @@ async fn copy_profile_options(source_profile_id: &str, target_profile_id: &str) 
 
     for file in OPTION_FILES {
         let src_file = src_dir.join(file);
-        if src_file.exists() {
+        if fs::try_exists(&src_file).await.unwrap_or(false) {
             let dst_file = dst_dir.join(file);
             fs::copy(&src_file, &dst_file)
                 .await
@@ -1167,12 +1171,19 @@ async fn launch_game(app: AppHandle, state: State<'_, Arc<AppState>>) -> Result<
     let fullscreen = inst_cfg.and_then(|s| s.fullscreen).unwrap_or(settings.fullscreen);
 
     let mut cmd = Command::new(&java_bin);
+    configure_no_window(&mut cmd);
     cmd.current_dir(&game_dir);
+    #[cfg(target_os = "windows")]
+    {
+        cmd.arg("-Dfile.encoding=UTF-8");
+        cmd.arg("-Dstdout.encoding=UTF-8");
+        cmd.arg("-Dstderr.encoding=UTF-8");
+    }
     cmd.arg(format!("-Xmx{ram_mb}M"));
     cmd.arg("-Xms512M");
 
     if let Some(extra_jvm) = inst_cfg.and_then(|s| s.jvm_args.as_deref()) {
-        for flag in extra_jvm.split_whitespace() {
+        for flag in split_jvm_args(extra_jvm) {
             cmd.arg(flag);
         }
     }
@@ -1214,7 +1225,7 @@ async fn launch_game(app: AppHandle, state: State<'_, Arc<AppState>>) -> Result<
             .replace("${version_type}", "VoidLauncher")
             .replace("${natives_directory}", &prep.natives_dir.to_string_lossy())
             .replace("${launcher_name}", "VoidLauncher")
-            .replace("${launcher_version}", "0.1.0")
+            .replace("${launcher_version}", env!("CARGO_PKG_VERSION"))
             .replace("${classpath}", &cp_str)
             .replace("${library_directory}", &base_dir().join("libraries").to_string_lossy())
             .replace("${classpath_separator}", sep)
@@ -1235,7 +1246,9 @@ async fn launch_game(app: AppHandle, state: State<'_, Arc<AppState>>) -> Result<
         cmd.arg("--fullscreen");
     }
 
-    cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
 
     if token.is_cancelled() {
         return Err("Запуск отменён пользователем".to_string());
@@ -1250,13 +1263,14 @@ async fn launch_game(app: AppHandle, state: State<'_, Arc<AppState>>) -> Result<
         .map_err(|e| format!("Не удалось запустить JVM: {e}"))?;
     launch_trace(&format!("launch_game: after cmd.spawn() (pid={:?})", child.id()));
 
-    let (log_tx, mut log_rx) = mpsc::channel::<String>(512);
+    let (log_tx, mut log_rx) = mpsc::channel::<String>(2048);
 
     if let Some(stdout) = child.stdout.take() {
         let tx = log_tx.clone();
         tokio::spawn(async move {
-            let mut lines = BufReader::new(stdout).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
+            let mut reader = BufReader::new(stdout);
+            let mut raw_buf = Vec::with_capacity(512);
+            while let Ok(Some(line)) = read_lossy_line(&mut reader, &mut raw_buf).await {
                 let _ = tx.try_send(truncate_log_line(line, 2048));
             }
         });
@@ -1265,8 +1279,9 @@ async fn launch_game(app: AppHandle, state: State<'_, Arc<AppState>>) -> Result<
     if let Some(stderr) = child.stderr.take() {
         let tx = log_tx.clone();
         tokio::spawn(async move {
-            let mut lines = BufReader::new(stderr).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
+            let mut reader = BufReader::new(stderr);
+            let mut raw_buf = Vec::with_capacity(512);
+            while let Ok(Some(line)) = read_lossy_line(&mut reader, &mut raw_buf).await {
                 let _ = tx.try_send(truncate_log_line(format!("[STDERR] {line}"), 2048));
             }
         });
@@ -1276,8 +1291,8 @@ async fn launch_game(app: AppHandle, state: State<'_, Arc<AppState>>) -> Result<
     let app_log = app.clone();
     let state_log = Arc::clone(state.inner());
     tokio::spawn(async move {
-        let mut buf: VecDeque<String> = VecDeque::with_capacity(128);
-        let mut interval = tokio::time::interval(std::time::Duration::from_millis(200));
+        let mut buf: Vec<String> = Vec::with_capacity(128);
+        let mut interval = tokio::time::interval(std::time::Duration::from_millis(120));
         loop {
             tokio::select! {
                 maybe_line = log_rx.recv() => {
@@ -1290,15 +1305,15 @@ async fn launch_game(app: AppHandle, state: State<'_, Arc<AppState>>) -> Result<
                                 }
                                 tail.push_back(line.clone());
                             }
-                            if buf.len() >= 120 {
-                                buf.pop_front();
+                            buf.push(line);
+                            if buf.len() >= 128 {
+                                let batch = std::mem::replace(&mut buf, Vec::with_capacity(128));
+                                let _ = app_log.emit("game-log-batch", batch);
                             }
-                            buf.push_back(line);
                         }
                         None => {
                             if !buf.is_empty() {
-                                let batch: Vec<String> = buf.drain(..).collect();
-                                let _ = app_log.emit("game-log-batch", batch);
+                                let _ = app_log.emit("game-log-batch", std::mem::take(&mut buf));
                             }
                             break;
                         }
@@ -1306,7 +1321,7 @@ async fn launch_game(app: AppHandle, state: State<'_, Arc<AppState>>) -> Result<
                 }
                 _ = interval.tick() => {
                     if !buf.is_empty() {
-                        let batch: Vec<String> = buf.drain(..).collect();
+                        let batch = std::mem::replace(&mut buf, Vec::with_capacity(128));
                         let _ = app_log.emit("game-log-batch", batch);
                     }
                 }
@@ -1355,17 +1370,62 @@ async fn launch_game(app: AppHandle, state: State<'_, Arc<AppState>>) -> Result<
         let exit_status = tokio::select! {
             res = child.wait() => res.ok(),
             _ = &mut stop_rx => {
-                if let Some(p) = pid {
-                    #[cfg(unix)]
-                    let _ = tokio::process::Command::new("kill").args(["-TERM", &p.to_string()]).status().await;
-                    #[cfg(windows)]
-                    let _ = tokio::process::Command::new("taskkill").args(["/PID", &p.to_string()]).status().await;
+                #[cfg(unix)]
+                {
+                    if let Some(p) = pid {
+                        let _ = tokio::process::Command::new("kill")
+                            .args(["-TERM", &p.to_string()])
+                            .status()
+                            .await;
+                    }
+                    match tokio::time::timeout(std::time::Duration::from_secs(6), child.wait()).await {
+                        Ok(res) => res.ok(),
+                        Err(_) => {
+                            let _ = child.kill().await;
+                            child.wait().await.ok()
+                        }
+                    }
                 }
-                match tokio::time::timeout(std::time::Duration::from_secs(6), child.wait()).await {
-                    Ok(res) => res.ok(),
-                    Err(_) => {
-                        let _ = child.kill().await;
-                        child.wait().await.ok()
+                #[cfg(windows)]
+                {
+                    let graceful_sent = if let Some(p) = pid {
+                        let mut tk = tokio::process::Command::new("taskkill");
+                        configure_no_window(&mut tk);
+                        tk.args(["/PID", &p.to_string(), "/T"])
+                            .stdin(Stdio::null())
+                            .stdout(Stdio::null())
+                            .stderr(Stdio::null())
+                            .status()
+                            .await
+                            .map(|s| s.success())
+                            .unwrap_or(false)
+                    } else {
+                        false
+                    };
+
+                    let wait_timeout = if graceful_sent {
+                        std::time::Duration::from_secs(4)
+                    } else {
+                        std::time::Duration::from_millis(200)
+                    };
+
+                    match tokio::time::timeout(wait_timeout, child.wait()).await {
+                        Ok(res) => res.ok(),
+                        Err(_) => {
+                            if let Some(p) = pid {
+                                let mut tk_force = tokio::process::Command::new("taskkill");
+                                configure_no_window(&mut tk_force);
+                                let _ = tk_force
+                                    .args(["/F", "/T", "/PID", &p.to_string()])
+                                    .stdin(Stdio::null())
+                                    .stdout(Stdio::null())
+                                    .stderr(Stdio::null())
+                                    .status()
+                                    .await;
+                            }
+                            let _ = child.kill().await;
+                            child.wait().await.ok()
+                        }
                     }
                 }
             }
@@ -1448,10 +1508,17 @@ async fn stop_game(state: State<'_, Arc<AppState>>) -> Result<(), String> {
             let _ = tx.send(());
         } else if let Some(pid) = proc_info.pid {
             #[cfg(windows)]
-            let _ = tokio::process::Command::new("taskkill")
-                .args(["/F", "/PID", &pid.to_string()])
-                .status()
-                .await;
+            {
+                let mut tk = tokio::process::Command::new("taskkill");
+                configure_no_window(&mut tk);
+                let _ = tk
+                    .args(["/F", "/T", "/PID", &pid.to_string()])
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status()
+                    .await;
+            }
             #[cfg(unix)]
             let _ = tokio::process::Command::new("kill")
                 .args(["-TERM", &pid.to_string()])

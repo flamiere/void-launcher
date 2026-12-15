@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Удаление Void Launcher</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="window-shell">
+    <div class="misty-backdrop" aria-hidden="true"></div>
+    <canvas id="particle-canvas" aria-hidden="true"></canvas>
+
+    <!-- Верхняя безрамочная шапка с перетаскиванием -->
+    <header class="titlebar" data-tauri-drag-region>
+      <div class="brand-pill" data-tauri-drag-region>
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-label">VOID LAUNCHER</span>
+      </div>
+      <div class="win-controls" data-tauri-drag-region="false">
+        <button id="btn-minimize" class="win-btn" type="button" data-tauri-drag-region="false" title="Свернуть" aria-label="Свернуть">
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <rect x="1.5" y="5.5" width="9" height="1.4" rx="0.7" fill="currentColor" />
+          </svg>
+        </button>
+        <button id="btn-close" class="win-btn win-btn-close" type="button" data-tauri-drag-region="false" title="Закрыть" aria-label="Закрыть">
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <path d="M2.4 2.4L9.6 9.6M9.6 2.4L2.4 9.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Основная сцена с 3 экранами -->
+    <main class="stage-viewport">
+      <!-- Экран 1: Подтверждение -->
+      <section id="screen-confirm" class="screen active" aria-label="Подтверждение удаления">
+        <div class="hero-row">
+          <div class="hero-copy">
+            <div class="hero-title-line">
+              <h1 class="hero-title">Void Launcher</h1>
+              <span id="release-version" class="version-pill">v1.0.0</span>
+            </div>
+            <p class="hero-subtitle">Выберите компоненты, которые нужно удалить с этого компьютера</p>
+          </div>
+        </div>
+
+        <div class="glass-card confirm-card">
+          <div class="field-group">
+            <span class="field-label">Папка установки</span>
+            <div class="path-display" id="install-path-display" title="">%LocalAppData%\VoidLauncher</div>
+          </div>
+
+          <div class="options-stack">
+            <label class="option-capsule" for="chk-shortcuts">
+              <input id="chk-shortcuts" type="checkbox" checked />
+              <span class="custom-check" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 12 12">
+                  <path d="M2.2 6.3L4.8 8.9L9.8 3.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+              <span class="option-text">Удалить ярлыки на рабочем столе и в меню Пуск</span>
+            </label>
+
+            <label class="option-capsule option-capsule-danger" for="chk-user-data">
+              <input id="chk-user-data" type="checkbox" />
+              <span class="custom-check custom-check-danger" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 12 12">
+                  <path d="M2.2 6.3L4.8 8.9L9.8 3.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+              <span class="option-copy">
+                <span class="option-text">Удалить данные пользователя, настройки и сборки Minecraft</span>
+                <span id="user-data-hint" class="option-hint">%AppData%\VoidLauncher</span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <div class="footer-bar footer-bar-split">
+          <button id="btn-cancel" class="btn-soft" type="button">Отмена</button>
+          <button id="btn-uninstall" class="btn-danger" type="button">Удалить</button>
+        </div>
+      </section>
+
+      <!-- Экран 2: Процесс удаления -->
+      <section id="screen-uninstalling" class="screen" aria-label="Процесс удаления">
+        <div class="hero-row compact-hero">
+          <div class="hero-copy">
+            <h2 class="hero-title hero-title-sm">Удаление Void Launcher</h2>
+            <p id="uninstall-lock-hint" class="hero-subtitle"></p>
+          </div>
+        </div>
+
+        <div class="glass-card progress-card">
+          <div class="progress-header">
+            <div class="stage-indicator">
+              <span id="stage-spinner" class="stage-spinner" aria-hidden="true"></span>
+              <span id="progress-stage" class="stage-text">Удаление файлов…</span>
+            </div>
+            <span id="progress-percent" class="percent-text">0%</span>
+          </div>
+
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div id="progress-fill" class="progress-fill" style="width: 0%;"></div>
+          </div>
+
+          <div class="step-pills">
+            <div id="step-files" class="step-pill active">
+              <span class="step-dot"></span>
+              <span>Удаление файлов</span>
+            </div>
+            <div id="step-registry" class="step-pill">
+              <span class="step-dot"></span>
+              <span>Очистка реестра Windows</span>
+            </div>
+            <div id="step-shortcuts" class="step-pill">
+              <span class="step-dot"></span>
+              <span>Удаление ярлыков</span>
+            </div>
+          </div>
+
+          <div id="progress-detail" class="progress-detail">Подготовка к удалению…</div>
+        </div>
+
+        <div class="footer-bar">
+          <button id="btn-retry-back" class="btn-soft hidden" type="button">Назад</button>
+        </div>
+      </section>
+
+      <!-- Экран 3: Завершение -->
+      <section id="screen-done" class="screen" aria-label="Удаление завершено">
+        <div class="hero-row">
+          <div class="hero-copy">
+            <div class="hero-title-line">
+              <h2 class="hero-title">Удаление завершено!</h2>
+              <span class="done-pill">Готово</span>
+            </div>
+            <p class="hero-subtitle">Void Launcher успешно удалён с этого компьютера</p>
+          </div>
+        </div>
+
+        <div class="glass-card done-card">
+          <div class="summary-row">
+            <span class="summary-label">Удалённый каталог</span>
+            <span id="done-install-path" class="summary-value">%LocalAppData%\VoidLauncher</span>
+          </div>
+          <div class="summary-divider"></div>
+          <div class="summary-chips" id="done-summary-chips">
+            <span class="summary-chip">✓ Файлы программы удалены</span>
+            <span class="summary-chip">✓ Запись в реестре Windows очищена</span>
+            <span class="summary-chip">✓ Ярлыки удалены</span>
+          </div>
+        </div>
+
+        <div class="footer-bar">
+          <button id="btn-finish-close" class="btn-primary" type="button">Закрыть</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

@@ -168,7 +168,27 @@ pub async fn ensure_java(
 ) -> Result<PathBuf, String> {
     if let Some(custom) = custom_java_path.map(str::trim).filter(|s| !s.is_empty()) {
         let p = PathBuf::from(custom);
-        if p.is_file() {
+        #[cfg(target_os = "windows")]
+        let p = if p
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(|n| n.eq_ignore_ascii_case("javaw.exe"))
+            .unwrap_or(false)
+        {
+            let sibling_java = p.with_file_name("java.exe");
+            if fs::metadata(&sibling_java)
+                .await
+                .map(|m| m.is_file())
+                .unwrap_or(false)
+            {
+                sibling_java
+            } else {
+                p
+            }
+        } else {
+            p
+        };
+        if fs::metadata(&p).await.map(|m| m.is_file()).unwrap_or(false) {
             let _ = app.emit(
                 "game-log",
                 format!("[Void Launcher] Используется пользовательская Java: {}", p.display()),
@@ -336,18 +356,24 @@ pub async fn ensure_java(
     .await
     .map_err(|e| e.to_string())??;
 
+    let rt_after = runtime_dir.clone();
+    let bin = tokio::task::spawn_blocking(move || find_java_binary(&rt_after))
+        .await
+        .ok()
+        .flatten()
+        .ok_or_else(|| format!("Java {major} распакована, но бинарник не найден"))?;
+
     #[cfg(unix)]
-    if let Some(bin) = find_java_binary(&runtime_dir) {
+    {
         use std::os::unix::fs::PermissionsExt;
-        if let Ok(meta) = std::fs::metadata(&bin) {
+        if let Ok(meta) = fs::metadata(&bin).await {
             let mut perms = meta.permissions();
             perms.set_mode(0o755);
-            let _ = std::fs::set_permissions(&bin, perms);
+            let _ = fs::set_permissions(&bin, perms).await;
         }
     }
 
-    find_java_binary(&runtime_dir)
-        .ok_or_else(|| format!("Java {major} распакована, но бинарник не найден"))
+    Ok(bin)
 }
 
 pub fn check_java_status(major: u8, custom_java_path: Option<&str>) -> (bool, String) {

@@ -11,7 +11,7 @@ export NO_STRIP="${NO_STRIP:-true}"
 cd "${REPO_ROOT}"
 
 VERSION="$(sed -n 's/^version = "\([^"]*\)"/\1/p' src-tauri/Cargo.toml | head -n 1)"
-VERSION="${VERSION:-0.1.0}"
+VERSION="${VERSION:-1.0.0}"
 
 echo "==> [1/3] Сборка Tauri-бандлов (deb, appimage) для Void Launcher v${VERSION}..."
 if command -v cargo-tauri >/dev/null 2>&1; then

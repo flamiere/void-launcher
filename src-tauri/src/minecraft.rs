@@ -2,8 +2,8 @@ use crate::models::{
     GameProfile, IntegrityReport, LaunchProgress, LoaderType, LoaderVersionEntry, McVersionEntry,
 };
 use crate::utils::{
-    base_dir, current_arch, current_os, download_file, launch_trace, verify_file_hashes_streaming,
-    CancelToken,
+    base_dir, configure_no_window, current_arch, current_os, download_file, join_native_rel_path,
+    launch_trace, read_lossy_line, verify_file_hashes_streaming, CancelToken,
 };
 use futures_util::stream::{self, StreamExt};
 use reqwest::Client;
@@ -48,6 +48,19 @@ struct AssetObject {
 
 fn file_matches_expected_size(path: &Path, expected_size: Option<u64>) -> bool {
     let Ok(meta) = std::fs::metadata(path) else {
+        return false;
+    };
+    if !meta.is_file() || meta.len() == 0 {
+        return false;
+    }
+    match expected_size {
+        Some(sz) if sz > 0 => meta.len() == sz,
+        _ => true,
+    }
+}
+
+async fn file_matches_expected_size_async(path: &Path, expected_size: Option<u64>) -> bool {
+    let Ok(meta) = fs::metadata(path).await else {
         return false;
     };
     if !meta.is_file() || meta.len() == 0 {
@@ -360,7 +373,7 @@ pub async fn fetch_vanilla_json(
             .await?;
         }
         Err(e) => {
-            if !vanilla_json_path.exists() {
+            if !fs::try_exists(&vanilla_json_path).await.unwrap_or(false) {
                 return Err(e);
             }
         }
@@ -395,7 +408,7 @@ pub async fn prepare_minecraft(
     let client_jar = versions_dir
         .join(&profile.mc_version)
         .join(format!("{}.jar", profile.mc_version));
-    if !file_matches_expected_size(&client_jar, client_size) {
+    if !file_matches_expected_size_async(&client_jar, client_size).await {
         download_file(client, client_url, &client_jar, client_sha1, None, Some(token)).await?;
     }
     launch_trace("prepare_minecraft: client.jar ready");
@@ -486,7 +499,7 @@ pub async fn prepare_minecraft(
             let url = art["url"].as_str().unwrap_or("");
             let sha1 = art["sha1"].as_str().map(|s| s.to_string());
             let size = art["size"].as_u64();
-            let dest = libraries_dir.join(path_rel);
+            let dest = join_native_rel_path(&libraries_dir, path_rel);
             if !url.is_empty() {
                 dl_tasks.push((url.to_string(), dest.clone(), sha1, size, false));
             }
@@ -499,7 +512,7 @@ pub async fn prepare_minecraft(
                 .as_str()
                 .unwrap_or("https://libraries.minecraft.net/");
             let full_url = format!("{}/{rel}", base_url.trim_end_matches('/'));
-            let dest = libraries_dir.join(&rel);
+            let dest = join_native_rel_path(&libraries_dir, &rel);
             dl_tasks.push((full_url, dest.clone(), None, None, false));
             if !classpath.contains(&dest) {
                 classpath.push(dest);
@@ -518,7 +531,7 @@ pub async fn prepare_minecraft(
                     if let (Some(url), Some(rel)) =
                         (n_art["url"].as_str(), n_art["path"].as_str())
                     {
-                        let dest = libraries_dir.join(rel);
+                        let dest = join_native_rel_path(&libraries_dir, rel);
                         let sha1 = n_art["sha1"].as_str().map(|s| s.to_string());
                         let size = n_art["size"].as_u64();
                         dl_tasks.push((url.to_string(), dest, sha1, size, true));
@@ -553,10 +566,10 @@ pub async fn prepare_minecraft(
             let last_emit = Arc::clone(&last_lib_emit);
             let app = app.clone();
             async move {
-                if !file_matches_expected_size(&dest, size) {
+                if !file_matches_expected_size_async(&dest, size).await {
                     download_file(&client, &url, &dest, sha1.as_deref(), None, Some(&token)).await?;
                 }
-                if is_native && dest.exists() {
+                if is_native && fs::try_exists(&dest).await.unwrap_or(false) {
                     let d = dest.clone();
                     let _ = tokio::task::spawn_blocking(move || {
                         if let Ok(f) = std::fs::File::open(&d) {
@@ -736,8 +749,10 @@ pub async fn prepare_minecraft(
         jvm_args.extend(extract_args(lj, "jvm"));
     }
 
-    if jvm_args.is_empty() {
+    if !jvm_args.iter().any(|a| a.starts_with("-Djava.library.path=")) {
         jvm_args.push("-Djava.library.path=${natives_directory}".to_string());
+    }
+    if !jvm_args.iter().any(|a| a == "-cp" || a == "-classpath") {
         jvm_args.push("-cp".to_string());
         jvm_args.push("${classpath}".to_string());
     }
@@ -818,7 +833,7 @@ async fn install_forge_or_neoforge(
             };
             if is_match {
                 let jpath = e.path().join(format!("{name}.json"));
-                if jpath.exists() {
+                if fs::try_exists(&jpath).await.unwrap_or(false) {
                     let _ = app.emit(
                         "game-log",
                         format!("[Void Launcher] Найден установленный загрузчик: {name}"),
@@ -891,7 +906,7 @@ async fn install_forge_or_neoforge(
     download_file(client, &installer_url, &installer_jar, None, None, Some(token)).await?;
 
     let launcher_profiles = root.join("launcher_profiles.json");
-    if !launcher_profiles.exists() {
+    if !fs::try_exists(&launcher_profiles).await.unwrap_or(false) {
         fs::write(&launcher_profiles, r#"{"profiles":{}}"#)
             .await
             .map_err(|e| e.to_string())?;
@@ -905,27 +920,38 @@ async fn install_forge_or_neoforge(
             tools_dir.display()
         ),
     );
-    let mut child = tokio::process::Command::new(java_bin)
-        .current_dir(&tools_dir)
+    let mut inst_cmd = tokio::process::Command::new(java_bin);
+    configure_no_window(&mut inst_cmd);
+    inst_cmd.current_dir(&tools_dir);
+    #[cfg(target_os = "windows")]
+    {
+        inst_cmd.arg("-Dfile.encoding=UTF-8");
+        inst_cmd.arg("-Dstdout.encoding=UTF-8");
+        inst_cmd.arg("-Dstderr.encoding=UTF-8");
+    }
+    inst_cmd
         .arg("-jar")
         .arg(&installer_jar)
         .arg("--installClient")
         .arg(root)
+        .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+
+    let mut child = inst_cmd
         .spawn()
         .map_err(|e| format!("Ошибка запуска установщика {prefix}: {e}"))?;
 
-    let (inst_tx, mut inst_rx) = tokio::sync::mpsc::channel::<String>(256);
+    let (inst_tx, mut inst_rx) = tokio::sync::mpsc::channel::<String>(1024);
 
     if let Some(stdout) = child.stdout.take() {
         let tx = inst_tx.clone();
         let prefix_c = prefix.to_string();
         tokio::spawn(async move {
-            use tokio::io::{AsyncBufReadExt, BufReader};
-            let mut lines = BufReader::new(stdout).lines();
+            let mut reader = tokio::io::BufReader::new(stdout);
+            let mut raw_buf = Vec::with_capacity(512);
             let mut class_count: usize = 0;
-            while let Ok(Some(line)) = lines.next_line().await {
+            while let Ok(Some(line)) = read_lossy_line(&mut reader, &mut raw_buf).await {
                 if line.ends_with(".class") || line.ends_with('/') {
                     class_count += 1;
                     if class_count.is_multiple_of(300) {
@@ -941,9 +967,9 @@ async fn install_forge_or_neoforge(
     if let Some(stderr) = child.stderr.take() {
         let tx = inst_tx.clone();
         tokio::spawn(async move {
-            use tokio::io::{AsyncBufReadExt, BufReader};
-            let mut lines = BufReader::new(stderr).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
+            let mut reader = tokio::io::BufReader::new(stderr);
+            let mut raw_buf = Vec::with_capacity(512);
+            while let Ok(Some(line)) = read_lossy_line(&mut reader, &mut raw_buf).await {
                 let _ = tx.try_send(format!("[STDERR] {line}"));
             }
         });
@@ -952,22 +978,22 @@ async fn install_forge_or_neoforge(
 
     let app_inst = app.clone();
     tokio::spawn(async move {
-        let mut buf: std::collections::VecDeque<String> = std::collections::VecDeque::with_capacity(128);
-        let mut interval = tokio::time::interval(Duration::from_millis(200));
+        let mut buf: Vec<String> = Vec::with_capacity(128);
+        let mut interval = tokio::time::interval(Duration::from_millis(150));
         loop {
             tokio::select! {
                 maybe_line = inst_rx.recv() => {
                     match maybe_line {
                         Some(line) => {
-                            if buf.len() >= 100 {
-                                buf.pop_front();
+                            buf.push(line);
+                            if buf.len() >= 128 {
+                                let batch = std::mem::replace(&mut buf, Vec::with_capacity(128));
+                                let _ = app_inst.emit("game-log-batch", batch);
                             }
-                            buf.push_back(line);
                         }
                         None => {
                             if !buf.is_empty() {
-                                let batch: Vec<String> = buf.drain(..).collect();
-                                let _ = app_inst.emit("game-log-batch", batch);
+                                let _ = app_inst.emit("game-log-batch", std::mem::take(&mut buf));
                             }
                             break;
                         }
@@ -975,7 +1001,7 @@ async fn install_forge_or_neoforge(
                 }
                 _ = interval.tick() => {
                     if !buf.is_empty() {
-                        let batch: Vec<String> = buf.drain(..).collect();
+                        let batch = std::mem::replace(&mut buf, Vec::with_capacity(128));
                         let _ = app_inst.emit("game-log-batch", batch);
                     }
                 }
@@ -983,10 +1009,26 @@ async fn install_forge_or_neoforge(
         }
     });
 
+    let inst_pid = child.id();
     let status = tokio::select! {
         res = child.wait() => res.map_err(|e| e.to_string())?,
         _ = token.cancelled() => {
+            #[cfg(target_os = "windows")]
+            if let Some(p) = inst_pid {
+                let mut tk = tokio::process::Command::new("taskkill");
+                configure_no_window(&mut tk);
+                let _ = tk
+                    .args(["/F", "/T", "/PID", &p.to_string()])
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status()
+                    .await;
+            }
+            #[cfg(not(target_os = "windows"))]
+            let _ = inst_pid;
             let _ = child.kill().await;
+            let _ = child.wait().await;
             return Err("Запуск отменён пользователем".to_string());
         }
     };
@@ -999,7 +1041,7 @@ async fn install_forge_or_neoforge(
         let name = e.file_name().to_string_lossy().to_string();
         if name.to_lowercase().contains(prefix) && name.contains(&ver_str) {
             let jpath = e.path().join(format!("{name}.json"));
-            if jpath.exists() {
+            if fs::try_exists(&jpath).await.unwrap_or(false) {
                 let raw = fs::read_to_string(jpath).await.map_err(|e| e.to_string())?;
                 return serde_json::from_str(&raw).map_err(|e| e.to_string());
             }
@@ -1052,17 +1094,33 @@ pub async fn verify_and_repair_profile(
             if let Some(art) = lib["downloads"].get("artifact") {
                 if let (Some(url), Some(rel)) = (art["url"].as_str(), art["path"].as_str()) {
                     let sha1 = art["sha1"].as_str().map(|s| s.to_string());
-                    tasks.push((url.to_string(), libraries_dir.join(rel), sha1));
+                    tasks.push((url.to_string(), join_native_rel_path(&libraries_dir, rel), sha1));
                 }
             }
         }
-        for (url, dest, sha1) in tasks {
-            checked_files += 1;
-            if !verify_file_hashes_streaming(&dest, sha1.as_deref(), None).await {
-                download_file(client, &url, &dest, sha1.as_deref(), None, Some(token)).await?;
-                repaired_files += 1;
-            }
+        checked_files += tasks.len();
+        let repaired_libs = Arc::new(AtomicUsize::new(0));
+        let lib_res = stream::iter(tasks)
+            .map(|(url, dest, sha1)| {
+                let client = client.clone();
+                let token = token.clone();
+                let repaired_libs = Arc::clone(&repaired_libs);
+                async move {
+                    if !verify_file_hashes_streaming(&dest, sha1.as_deref(), None).await {
+                        download_file(&client, &url, &dest, sha1.as_deref(), None, Some(&token))
+                            .await?;
+                        repaired_libs.fetch_add(1, Ordering::Relaxed);
+                    }
+                    Ok::<(), String>(())
+                }
+            })
+            .buffer_unordered(12)
+            .collect::<Vec<_>>()
+            .await;
+        for r in lib_res {
+            r?;
         }
+        repaired_files += repaired_libs.load(Ordering::Relaxed);
     }
 
     emit_progress(app, "Проверка целостности", 65, "Проверка ассетов игры...");

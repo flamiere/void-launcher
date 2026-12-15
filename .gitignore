@@ -1,7 +1,9 @@
 /target
 /src-tauri/target
 /src-installer/target
+/src-uninstaller/target
 /src-installer/payload/*.zip
+/src-installer/payload/*.exe
 /dist
 /packaging/arch/*.deb
 /packaging/arch/*.pkg.tar.*

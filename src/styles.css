@@ -40,6 +40,8 @@
   --m3-dur-spatial-default: 460ms;
   --m3-dur-effects-fast: 180ms;
   --m3-dur-effects-default: 240ms;
+  --real-vh: 100vh;
+  --real-vw: 100vw;
 }
 
 body {
@@ -224,6 +226,19 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
+  pointer-events: auto;
+}
+
+.titlebar .brand-logo-mark,
+.titlebar .brand-title-text,
+.titlebar #misty-hud-pill,
+.rail-brand-badge .brand-logo-img {
+  pointer-events: none;
+}
+
+.win-controls button,
+.account-card {
+  pointer-events: auto;
 }
 
 .win-btn {
@@ -296,7 +311,9 @@ body {
   display: flex;
   gap: 8px;
   margin-top: 12px;
-}.mod-icon,
+}
+
+.mod-icon,
 .mod-icon-fallback {
   width: 40px;
   height: 40px;
@@ -326,7 +343,9 @@ body {
 .mod-sub {
   font-size: 11px;
   color: var(--text-muted);
-}.skin-stage {
+}
+
+.skin-stage {
   display: flex;
   align-items: center;
   gap: 24px;
@@ -579,41 +598,6 @@ body {
 /* =====================================================================
    1. МАКЕТ "MISTY STAGE"
    ===================================================================== */
-:root:is([data-theme="misty-stage"], [data-theme="misty-stage-custom"]) {
-  color-scheme: dark;
-  --text-main: #f3f5fa;
-  --text-muted: #9399ab;
-  --accent: #7f6df2;
-  --accent-deep: #a99cff;
-  --accent-grad: linear-gradient(135deg, #8877f7, #6755de);
-  --accent-shadow: rgba(124, 108, 242, 0.42);
-  --card-bg: rgba(20, 23, 31, 0.76);
-  --card-hover: rgba(28, 32, 43, 0.9);
-  --input-bg: rgba(18, 20, 28, 0.92);
-  --modal-bg: #151821;
-  --glass-border: rgba(255, 255, 255, 0.08);
-  --soft-btn-bg: rgba(255, 255, 255, 0.07);
-  --soft-btn-hover: rgba(255, 255, 255, 0.14);
-  --soft-btn-text: #e8ebf5;
-  --badge-bg: rgba(255, 255, 255, 0.08);
-  --badge-text: #d7dcf0;
-  --console-bg: rgba(10, 11, 16, 0.95);
-  --console-text: #d3d9ec;
-  --progress-track: rgba(255, 255, 255, 0.12);
-  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2212%22 height=%2212%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23e8ebf5%22 stroke-width=%222.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpolyline points=%226 9 12 15 18 9%22%3E%3C/polyline%3E%3C/svg%3E");
-  --radius-card: 20px;
-  --radius-btn: 999px;
-  --shadow-card: 0 14px 36px rgba(0, 0, 0, 0.35);
-  /* Material 3 Expressive Motion Tokens */
-  --m3-spring-fast-spatial: cubic-bezier(0.22, 1.12, 0.36, 1);
-  --m3-spring-default-spatial: cubic-bezier(0.2, 1.04, 0.32, 1);
-  --m3-effects-fast: cubic-bezier(0.2, 0, 0, 1);
-  --m3-dur-spatial-fast: 360ms;
-  --m3-dur-spatial-default: 460ms;
-  --m3-dur-effects-fast: 180ms;
-  --m3-dur-effects-default: 240ms;
-}
-
 :root:is([data-theme="misty-stage"], [data-theme="misty-stage-custom"]) .stage-backdrop {
   background:
     radial-gradient(ellipse at 66% 48%, rgba(62, 104, 94, 0.42) 0%, rgba(28, 44, 46, 0.25) 45%, transparent 72%),
@@ -633,13 +617,11 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  pointer-events: none;
 }
 
 :root:is([data-theme="misty-stage"], [data-theme="misty-stage-custom"]) .titlebar-brand {
   display: flex;
   align-items: center;
-  pointer-events: auto;
 }
 
 :root:is([data-theme="misty-stage"], [data-theme="misty-stage-custom"]) .brand-logo-mark,
@@ -805,6 +787,7 @@ body {
   border: none;
   padding: 0;
   height: auto;
+  pointer-events: none;
 }
 
 :root:is([data-theme="misty-stage"], [data-theme="misty-stage-custom"]) .dock-select-wrap,
@@ -1811,6 +1794,7 @@ body {
   user-select: text;
 }
 
+.mod-detail-body h1,
 .mod-detail-body h2,
 .mod-detail-body h3,
 .mod-detail-body h4 {
@@ -1856,8 +1840,10 @@ body {
 
 .mod-md-img {
   max-width: 100%;
-  border-radius: 12px;
+  height: auto;
+  border-radius: 10px;
   margin: 4px 0;
+  vertical-align: middle;
 }
 
 .mod-versions-list {
@@ -1900,26 +1886,10 @@ body {
   color: #f87171;
 }
 
-.mod-detail-body h1,
-.mod-detail-body h2,
-.mod-detail-body h3,
-.mod-detail-body h4 {
-  color: var(--accent-deep);
-  font-weight: 800;
-  margin-top: 6px;
-}
-
 .mod-detail-body hr {
   border: none;
   border-top: 1px solid var(--glass-border);
   margin: 6px 0;
-}
-
-.mod-md-img {
-  max-width: 100%;
-  height: auto;
-  border-radius: 10px;
-  vertical-align: middle;
 }
 
 .mod-md-link .mod-md-img,
@@ -2187,42 +2157,6 @@ div[style*="text-align: center"] .mod-md-img {
 .profile-mods-col.is-disabled-block > .profile-mods-col-list > div {
   opacity: 0.78;
 }
-
-[data-theme="misty-stage-custom"] {
-  color-scheme: dark;
-  --text-main: #f3f5fa;
-  --text-muted: #9399ab;
-  --accent: #7f6df2;
-  --accent-deep: #a99cff;
-  --accent-grad: linear-gradient(135deg, #8877f7, #6755de);
-  --accent-shadow: rgba(124, 108, 242, 0.42);
-  --card-bg: rgba(20, 23, 31, 0.76);
-  --card-hover: rgba(28, 32, 43, 0.9);
-  --input-bg: rgba(18, 20, 28, 0.92);
-  --modal-bg: #151821;
-  --glass-border: rgba(255, 255, 255, 0.08);
-  --soft-btn-bg: rgba(255, 255, 255, 0.07);
-  --soft-btn-hover: rgba(255, 255, 255, 0.14);
-  --soft-btn-text: #e8ebf5;
-  --badge-bg: rgba(255, 255, 255, 0.08);
-  --badge-text: #d7dcf0;
-  --console-bg: rgba(10, 11, 16, 0.95);
-  --console-text: #d3d9ec;
-  --progress-track: rgba(255, 255, 255, 0.12);
-  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2212%22 height=%2212%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23e8ebf5%22 stroke-width=%222.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpolyline points=%226 9 12 15 18 9%22%3E%3C/polyline%3E%3C/svg%3E");
-  --radius-card: 20px;
-  --radius-btn: 999px;
-  --shadow-card: 0 14px 36px rgba(0, 0, 0, 0.35);
-  /* Material 3 Expressive Motion Tokens */
-  --m3-spring-fast-spatial: cubic-bezier(0.22, 1.12, 0.36, 1);
-  --m3-spring-default-spatial: cubic-bezier(0.2, 1.04, 0.32, 1);
-  --m3-effects-fast: cubic-bezier(0.2, 0, 0, 1);
-  --m3-dur-spatial-fast: 360ms;
-  --m3-dur-spatial-default: 460ms;
-  --m3-dur-effects-fast: 180ms;
-  --m3-dur-effects-default: 240ms;
-}
-
 
 /* --- Тема Misty Stage Custom --- */
 #misty-custom-bg-layer,
@@ -2543,11 +2477,6 @@ body.has-misty-custom-bg > .window-shell {
 
 
 /* === Автомасштабирование при уменьшении окна меньше 1480x920 === */
-:root {
-  --real-vh: 100vh;
-  --real-vw: 100vw;
-}
-
 html, body {
   max-width: var(--real-vw, 100vw);
   overflow: hidden;
@@ -2663,11 +2592,6 @@ html[data-theme="bento-studio"] .brand-logo-img {
   font-weight: 800;
   padding: 0 4px;
   line-height: 1;
-}
-
-@keyframes toastSlideIn {
-  from { opacity: 0; transform: translateY(-8px) scale(0.97); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 /* === DRAG AND DROP OVERLAY === */
@@ -2794,7 +2718,7 @@ html[data-theme="bento-studio"] .brand-logo-img {
   font-size: 12px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .conflict-banner.has-error {
@@ -3505,11 +3429,6 @@ html.has-misty-custom-bg .misty-screenshot-scrim,
 }
 
 /* Сворачиваемый баннер конфликтов и фильтры Инспектора */
-.conflict-banner {
-  flex-direction: column;
-  gap: 8px;
-}
-
 .conflict-banner-header {
   display: flex;
   align-items: center;

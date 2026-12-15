@@ -372,6 +372,9 @@ function applyTheme(themeId) {
   }
 
   rebuildParticleSprite();
+  if (typeof syncSakuraThemeState === "function") {
+    syncSakuraThemeState();
+  }
   drawSkinModel();
   requestAnimationFrame(() => {
     const navList = document.getElementById("main-nav-list");
@@ -394,6 +397,48 @@ const appWindow = getCurrentWindow();
 document.getElementById("btn-min").onclick = () => appWindow.minimize();
 document.getElementById("btn-max").onclick = () => appWindow.toggleMaximize();
 document.getElementById("btn-close").onclick = () => appWindow.close();
+
+const DRAG_INTERACTIVE_SELECTOR =
+  'button, input, select, textarea, a, [data-tauri-drag-region="false"]';
+
+function isWindowDragTarget(target) {
+  if (!(target instanceof Element)) return false;
+  if (target.closest(DRAG_INTERACTIVE_SELECTOR)) return false;
+  const dragHost = target.closest("[data-tauri-drag-region]");
+  return Boolean(dragHost && dragHost.getAttribute("data-tauri-drag-region") !== "false");
+}
+
+document.addEventListener(
+  "mousedown",
+  (e) => {
+    if (e.button !== 0) return;
+    if (!isWindowDragTarget(e.target)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.detail === 1) {
+      window.__TAURI__.window.getCurrentWindow().startDragging().catch(() => {});
+    }
+  },
+  true
+);
+
+document.addEventListener(
+  "dblclick",
+  (e) => {
+    if (e.button !== 0) return;
+    if (!isWindowDragTarget(e.target)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    window.__TAURI__.window.getCurrentWindow().toggleMaximize().catch(() => {});
+  },
+  true
+);
+
+document.querySelectorAll('[data-tauri-drag-region="false"]').forEach((el) => {
+  el.addEventListener("mousedown", (e) => {
+    e.stopPropagation();
+  });
+});
 
 // --- Навигация ---
 function switchTab(tabName) {
@@ -504,9 +549,52 @@ function rebuildParticleSprite() {
 }
 rebuildParticleSprite();
 
+const NO_PARTICLE_THEMES = new Set();
+const reducedMotionQuery = window.matchMedia
+  ? window.matchMedia("(prefers-reduced-motion: reduce)")
+  : null;
+
+function themeHasParticles(themeId) {
+  if (NO_PARTICLE_THEMES.has(themeId)) return false;
+  if (!sCanvas) return false;
+  const style = window.getComputedStyle(sCanvas);
+  return style.display !== "none" && style.visibility !== "hidden" && style.opacity !== "0";
+}
+
+function shouldAnimateSakura() {
+  if (!sCanvas || !sCtx) return false;
+  if (document.hidden || !windowFocused) return false;
+  if (gameRunning || document.body?.classList.contains("game-running")) return false;
+  if (reducedMotionQuery?.matches) return false;
+  if (!themeHasParticles(currentTheme)) return false;
+  return true;
+}
+
+function stopSakuraLoop() {
+  if (sakuraRafId !== null) {
+    cancelAnimationFrame(sakuraRafId);
+    sakuraRafId = null;
+  }
+}
+
+function clearSakuraCanvas() {
+  if (!sCanvas || !sCtx) return;
+  sCtx.setTransform(1, 0, 0, 1, 0, 0);
+  sCtx.clearRect(0, 0, sCanvas.width, sCanvas.height);
+}
+
+function syncSakuraThemeState() {
+  if (!themeHasParticles(currentTheme) || reducedMotionQuery?.matches) {
+    stopSakuraLoop();
+    clearSakuraCanvas();
+  } else {
+    ensureSakuraRunning();
+  }
+}
+
 function animateSakura() {
   sakuraRafId = null;
-  if (document.hidden || !windowFocused || gameRunning) {
+  if (!shouldAnimateSakura()) {
     return;
   }
   sCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -530,14 +618,42 @@ function animateSakura() {
 }
 
 function ensureSakuraRunning() {
-  if (!sakuraRafId && !document.hidden && windowFocused && !gameRunning) {
+  if (!shouldAnimateSakura()) {
+    stopSakuraLoop();
+    return;
+  }
+  if (sakuraRafId === null) {
     sakuraRafId = requestAnimationFrame(animateSakura);
   }
 }
 
-window.addEventListener("blur", () => { windowFocused = false; });
-window.addEventListener("focus", () => { windowFocused = true; ensureSakuraRunning(); });
-document.addEventListener("visibilitychange", () => { if (!document.hidden) ensureSakuraRunning(); });
+function stopSkinAnimLoop() {
+  if (skinRafId !== null) {
+    cancelAnimationFrame(skinRafId);
+    skinRafId = null;
+  }
+}
+
+window.addEventListener("blur", () => {
+  windowFocused = false;
+  stopSakuraLoop();
+});
+window.addEventListener("focus", () => {
+  windowFocused = true;
+  ensureSakuraRunning();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    stopSakuraLoop();
+    stopSkinAnimLoop();
+  } else {
+    ensureSakuraRunning();
+    if (typeof ensureSkinAnimRunning === "function") ensureSkinAnimRunning();
+  }
+});
+if (reducedMotionQuery?.addEventListener) {
+  reducedMotionQuery.addEventListener("change", syncSakuraThemeState);
+}
 ensureSakuraRunning();
 
 // --- 3D-просмотрщик скина (ленивая инициализация WebGL только при открытии вкладки) и пиксельный аватар ---
@@ -623,12 +739,12 @@ function drawSkinModel() {
 }
 
 function ensureSkinAnimRunning() {
-  if (skinRafId || gameRunning) return;
-  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (skinRafId || gameRunning || document.hidden) return;
+  if (reducedMotionQuery?.matches) return;
   const tab = document.getElementById("tab-skins");
   if (!tab || !tab.classList.contains("active")) return;
   const tick = () => {
-    if (gameRunning || !document.getElementById("tab-skins")?.classList.contains("active")) {
+    if (gameRunning || document.hidden || !document.getElementById("tab-skins")?.classList.contains("active")) {
       skinRafId = null;
       return;
     }
@@ -4329,12 +4445,16 @@ if (typeof appWindow?.onDragDropEvent === "function") {
 
 // --- Запуск игры, умная консоль и события от Rust ---
 const consoleBox = document.getElementById("console-output");
+const CONSOLE_MAX_DOM_LINES = 1800;
+const CONSOLE_MAX_MEMORY_LINES = 25000;
 let allConsoleLines = [];
 let viewedConsoleLines = null;
 let consoleSource = "live";
 let consoleFilterText = "";
 let consoleFilterLevel = "all";
 let consoleAutoScroll = true;
+let consoleDomPending = [];
+let consoleRafId = null;
 
 consoleBox.addEventListener("scroll", () => {
   const atBottom = consoleBox.scrollHeight - consoleBox.scrollTop - consoleBox.clientHeight < 36;
@@ -4355,10 +4475,26 @@ function classifyLogLevel(msg) {
   return "info";
 }
 
+function makeConsoleEntry(msg) {
+  const text = String(msg);
+  return { text, lower: text.toLowerCase(), level: classifyLogLevel(text) };
+}
+
+function getActiveConsoleLines() {
+  return consoleSource === "live" ? allConsoleLines : (viewedConsoleLines || []);
+}
+
+function isLiveConsoleVisible() {
+  return (
+    consoleSource === "live" &&
+    Boolean(document.getElementById("tab-console")?.classList.contains("active"))
+  );
+}
+
 function lineMatchesConsoleFilter(entry) {
   if (consoleFilterLevel === "error" && entry.level !== "error") return false;
   if (consoleFilterLevel === "warn" && entry.level !== "warn" && entry.level !== "error") return false;
-  if (consoleFilterText && !entry.text.toLowerCase().includes(consoleFilterText)) return false;
+  if (consoleFilterText && !entry.lower.includes(consoleFilterText)) return false;
   return true;
 }
 
@@ -4370,14 +4506,42 @@ function createConsoleLineEl(entry) {
   return div;
 }
 
+function trimConsoleDomNodes() {
+  let excess = consoleBox.childNodes.length - CONSOLE_MAX_DOM_LINES;
+  while (excess > 0 && consoleBox.firstChild) {
+    consoleBox.removeChild(consoleBox.firstChild);
+    excess--;
+  }
+}
+
 function rerenderConsole() {
+  if (consoleRafId !== null) {
+    cancelAnimationFrame(consoleRafId);
+    consoleRafId = null;
+  }
+  consoleDomPending = [];
   consoleBox.innerHTML = "";
-  const sourceLines = consoleSource === "live" ? allConsoleLines : (viewedConsoleLines || []);
-  const frag = document.createDocumentFragment();
-  for (const entry of sourceLines) {
+  const sourceLines = getActiveConsoleLines();
+  const matched = [];
+  for (let i = 0; i < sourceLines.length; i++) {
+    const entry = sourceLines[i];
     if (lineMatchesConsoleFilter(entry)) {
-      frag.appendChild(createConsoleLineEl(entry));
+      matched.push(entry);
     }
+  }
+  const frag = document.createDocumentFragment();
+  let startIdx = 0;
+  if (matched.length > CONSOLE_MAX_DOM_LINES) {
+    startIdx = matched.length - CONSOLE_MAX_DOM_LINES;
+    frag.appendChild(
+      createConsoleLineEl({
+        text: `[Void Launcher] Показаны последние ${CONSOLE_MAX_DOM_LINES} из ${matched.length} строк (полный лог доступен для поиска, копирования и mclo.gs)`,
+        level: "launcher",
+      })
+    );
+  }
+  for (let i = startIdx; i < matched.length; i++) {
+    frag.appendChild(createConsoleLineEl(matched[i]));
   }
   consoleBox.appendChild(frag);
   if (consoleAutoScroll) {
@@ -4397,7 +4561,7 @@ document.querySelectorAll("[data-console-source]").forEach((btn) => {
     }
     const activeProf = appState?.profiles?.find((p) => p.id === appState.active_profile_id);
     if (!activeProf) {
-      viewedConsoleLines = [{ text: "[Void Launcher] Выберите активную сборку.", level: "launcher" }];
+      viewedConsoleLines = [makeConsoleEntry("[Void Launcher] Выберите активную сборку.")];
       rerenderConsole();
       return;
     }
@@ -4405,10 +4569,10 @@ document.querySelectorAll("[data-console-source]").forEach((btn) => {
     try {
       const res = await invoke("read_profile_log_cmd", { profileId: activeProf.id, source: nextSource });
       const lines = String(res?.content || "").split(/\r?\n/);
-      viewedConsoleLines = lines.map((line) => ({ text: line, level: classifyLogLevel(line) }));
+      viewedConsoleLines = lines.map(makeConsoleEntry);
       rerenderConsole();
     } catch (err) {
-      viewedConsoleLines = [{ text: `[Ошибка] ${err}`, level: "error" }];
+      viewedConsoleLines = [makeConsoleEntry(`[Ошибка] ${err}`)];
       rerenderConsole();
     }
   };
@@ -4433,7 +4597,16 @@ document.getElementById("btn-console-crash-doctor")?.addEventListener("click", a
 });
 
 document.getElementById("btn-clear-console").onclick = () => {
-  allConsoleLines = [];
+  if (consoleRafId !== null) {
+    cancelAnimationFrame(consoleRafId);
+    consoleRafId = null;
+  }
+  consoleDomPending = [];
+  if (consoleSource === "live") {
+    allConsoleLines = [];
+  } else {
+    viewedConsoleLines = [];
+  }
   consoleBox.innerHTML = "";
 };
 
@@ -4453,7 +4626,7 @@ document.querySelectorAll("[data-log-level]").forEach((btn) => {
 
 document.getElementById("btn-copy-console").onclick = async () => {
   try {
-    await navigator.clipboard.writeText(allConsoleLines.map((l) => l.text).join("\n"));
+    await navigator.clipboard.writeText(getActiveConsoleLines().map((l) => l.text).join("\n"));
     showToast("Лог консоли скопирован в буфер обмена", "success");
   } catch (e) {}
 };
@@ -4463,7 +4636,7 @@ document.getElementById("btn-upload-mclogs").onclick = async () => {
   btn.disabled = true;
   btn.textContent = "Загрузка...";
   try {
-    const raw = allConsoleLines.map((l) => l.text).join("\n");
+    const raw = getActiveConsoleLines().map((l) => l.text).join("\n");
     const url = await invoke("upload_crash_log", { rawLog: raw });
     try { await navigator.clipboard.writeText(url); } catch (e) {}
     showToast(`Лог загружен и ссылка скопирована: ${url}`, "success", 6000);
@@ -4510,41 +4683,52 @@ function setStopButtonsState(visible, label = "ОТМЕНА", disabled = false, 
   }
 }
 
-let logQueue = [];
-let logScheduled = false;
-function enqueueLogLines(lines) {
-  for (const msg of lines) {
-    logQueue.push(msg);
+function flushConsoleDom() {
+  consoleRafId = null;
+  if (!consoleDomPending.length) return;
+  const batch = consoleDomPending;
+  consoleDomPending = [];
+  if (!isLiveConsoleVisible()) return;
+
+  const matching = [];
+  for (let i = 0; i < batch.length; i++) {
+    if (lineMatchesConsoleFilter(batch[i])) {
+      matching.push(batch[i]);
+    }
   }
-  if (!logScheduled) {
-    logScheduled = true;
-    requestAnimationFrame(() => {
-      const consoleVisible =
-        consoleSource === "live" &&
-        Boolean(document.getElementById("tab-console")?.classList.contains("active"));
-      const frag = consoleVisible ? document.createDocumentFragment() : null;
-      for (const msg of logQueue) {
-        const entry = { text: String(msg), level: classifyLogLevel(String(msg)) };
-        allConsoleLines.push(entry);
-        if (frag && lineMatchesConsoleFilter(entry)) {
-          frag.appendChild(createConsoleLineEl(entry));
-        }
-      }
-      if (allConsoleLines.length > 1500) {
-        allConsoleLines = allConsoleLines.slice(-1500);
-      }
-      logQueue = [];
-      logScheduled = false;
-      if (frag) {
-        consoleBox.appendChild(frag);
-        while (consoleBox.childNodes.length > 800) {
-          consoleBox.removeChild(consoleBox.firstChild);
-        }
-        if (consoleAutoScroll) {
-          consoleBox.scrollTop = consoleBox.scrollHeight;
-        }
-      }
-    });
+  if (!matching.length) return;
+
+  let startIdx = 0;
+  if (matching.length >= CONSOLE_MAX_DOM_LINES) {
+    startIdx = matching.length - CONSOLE_MAX_DOM_LINES;
+    consoleBox.innerHTML = "";
+  }
+  const frag = document.createDocumentFragment();
+  for (let i = startIdx; i < matching.length; i++) {
+    frag.appendChild(createConsoleLineEl(matching[i]));
+  }
+  consoleBox.appendChild(frag);
+  trimConsoleDomNodes();
+  if (consoleAutoScroll) {
+    consoleBox.scrollTop = consoleBox.scrollHeight;
+  }
+}
+
+function enqueueLogLines(lines) {
+  if (!lines || !lines.length) return;
+  const visible = isLiveConsoleVisible();
+  for (let i = 0; i < lines.length; i++) {
+    const entry = makeConsoleEntry(lines[i]);
+    allConsoleLines.push(entry);
+    if (visible) {
+      consoleDomPending.push(entry);
+    }
+  }
+  if (allConsoleLines.length > CONSOLE_MAX_MEMORY_LINES + 2000) {
+    allConsoleLines.splice(0, allConsoleLines.length - CONSOLE_MAX_MEMORY_LINES);
+  }
+  if (visible && consoleDomPending.length > 0 && consoleRafId === null) {
+    consoleRafId = requestAnimationFrame(flushConsoleDom);
   }
 }
 
@@ -4566,6 +4750,7 @@ listen("game-exited", (event) => {
   gameRunning = false;
   document.body.classList.remove("game-running");
   ensureSakuraRunning();
+  ensureSkinAnimRunning();
   setStopButtonsState(false);
   setPlayButtonsState(false, "ИГРАТЬ", "play");
   document.getElementById("progress-stage").textContent = "Готов к запуску";
@@ -4581,6 +4766,8 @@ document.getElementById("btn-play").onclick = async () => {
   launchCancelRequested = false;
   gameRunning = true;
   document.body.classList.add("game-running");
+  stopSakuraLoop();
+  stopSkinAnimLoop();
   setPlayButtonsState(true, "ЗАПУСК...", null);
   setStopButtonsState(true, "ОТМЕНА", false, "close");
   document.getElementById("progress-stage").textContent = "Подготовка запуска";
@@ -4594,6 +4781,7 @@ document.getElementById("btn-play").onclick = async () => {
       gameRunning = false;
       document.body.classList.remove("game-running");
       ensureSakuraRunning();
+      ensureSkinAnimRunning();
       setStopButtonsState(false);
       setPlayButtonsState(false, "ИГРАТЬ", "play");
       return;
@@ -4607,6 +4795,7 @@ document.getElementById("btn-play").onclick = async () => {
     gameRunning = false;
     document.body.classList.remove("game-running");
     ensureSakuraRunning();
+    ensureSkinAnimRunning();
     const msg = String(err || "");
     const wasCancelled = launchCancelRequested || msg.toLowerCase().includes("отмен");
     launchCancelRequested = false;
@@ -4641,6 +4830,7 @@ async function handleCancelOrStopGame() {
     gameRunning = false;
     document.body.classList.remove("game-running");
     ensureSakuraRunning();
+    ensureSkinAnimRunning();
     setStopButtonsState(false);
     setPlayButtonsState(false, "ИГРАТЬ", "play");
     document.getElementById("progress-fill").style.width = "0%";

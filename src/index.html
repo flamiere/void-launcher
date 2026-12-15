@@ -20,24 +20,24 @@
 
     <header class="titlebar" data-tauri-drag-region>
       <div class="titlebar-brand" data-tauri-drag-region>
-        <span class="brand-logo-mark"><img src="assets/logo.svg" class="brand-logo-img" alt="Void"></span>
+        <span class="brand-logo-mark"><img src="assets/logo.svg" class="brand-logo-img" alt="Void" draggable="false"></span>
         <span class="brand-title-text">Void Launcher</span>
         <span class="titlebar-badge" id="misty-hud-pill">FABRIC • MC 1.21.4</span>
       </div>
-      <div class="win-controls">
-        <button class="btn-soft" id="btn-cycle-theme" title="Сменить макет и тему" style="padding: 5px 12px; font-size: 11px;"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg><span>Misty Stage</span></button>
-        <button class="win-btn win-min" id="btn-min" title="Свернуть"><svg class="vb-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
-        <button class="win-btn win-max" id="btn-max" title="Развернуть"><svg class="vb-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/></svg></button>
-        <button class="win-btn win-close close" id="btn-close" title="Закрыть"><svg class="vb-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      <div class="win-controls" data-tauri-drag-region="false">
+        <button class="btn-soft" id="btn-cycle-theme" data-tauri-drag-region="false" title="Сменить макет и тему" style="padding: 5px 12px; font-size: 11px;"><svg class="vb-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg><span>Misty Stage</span></button>
+        <button class="win-btn win-min" id="btn-min" data-tauri-drag-region="false" title="Свернуть"><svg class="vb-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+        <button class="win-btn win-max" id="btn-max" data-tauri-drag-region="false" title="Развернуть"><svg class="vb-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/></svg></button>
+        <button class="win-btn win-close close" id="btn-close" data-tauri-drag-region="false" title="Закрыть"><svg class="vb-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
       </div>
     </header>
 
     <div class="workspace">
       <aside class="sidebar">
         <div class="sidebar-top-group">
-          <div class="rail-brand-badge" title="Void Launcher"><img src="assets/logo.svg" class="brand-logo-img" alt="Void"></div>
+          <div class="rail-brand-badge" data-tauri-drag-region title="Void Launcher"><img src="assets/logo.svg" class="brand-logo-img" alt="Void" draggable="false"></div>
 
-          <div class="account-card" id="open-account-modal" title="Сменить аккаунт">
+          <div class="account-card" id="open-account-modal" data-tauri-drag-region="false" title="Сменить аккаунт">
             <div class="avatar-box" id="sidebar-avatar"><svg class="vb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
             <div class="account-meta">
               <div style="font-weight: 800; font-size: 13px;" id="sidebar-username">Player</div>

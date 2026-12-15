@@ -1,7 +1,7 @@
 # Maintainer: Void Launcher Team <release@voidlauncher.app>
 pkgname=void-launcher-bin
 _pkgname=void-launcher
-pkgver=0.1.0
+pkgver=1.0.0
 pkgrel=1
 pkgdesc="Void Launcher — кроссплатформенный Minecraft-лаунчер на стеке Tauri v2"
 arch=('x86_64')
@@ -16,6 +16,11 @@ depends=(
   'openssl'
   'xdg-utils'
   'hicolor-icon-theme'
+  'openal'
+  'libglvnd'
+  'libxrandr'
+  'libxxf86vm'
+  'ca-certificates'
 )
 optdepends=(
   'jdk17-openjdk: запуск Minecraft версий до 1.20.4'
@@ -41,6 +46,6 @@ package() {
     return 1
   fi
 
-  bsdtar -xf "${data_tar}" -C "${pkgdir}"
+  bsdtar --no-same-owner -xf "${data_tar}" -C "${pkgdir}"
   chmod -R go-w "${pkgdir}"
 }

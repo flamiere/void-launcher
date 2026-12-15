@@ -7,7 +7,7 @@ pub const UNINSTALL_REG_PATH: &str =
     r"Software\Microsoft\Windows\CurrentVersion\Uninstall\VoidLauncher";
 
 #[cfg(windows)]
-pub const UNINSTALLER_EXE_NAME: &str = "VoidLauncher-Uninstall.exe";
+pub const UNINSTALLER_EXE_NAME: &str = "uninstall.exe";
 
 #[cfg(windows)]
 pub const SHORTCUT_FILE_NAME: &str = "Void Launcher.lnk";
@@ -34,6 +34,7 @@ pub fn is_safe_uninstall_dir(dir: &Path) -> bool {
         .map(|n| n.eq_ignore_ascii_case("VoidLauncher") || n.eq_ignore_ascii_case("void-launcher"))
         .unwrap_or(false);
     let has_marker = dir.join("void-launcher.exe").is_file()
+        || dir.join("uninstall.exe").is_file()
         || dir.join("VoidLauncher-Uninstall.exe").is_file();
     name_matches || has_marker
 }
@@ -111,8 +112,26 @@ pub fn start_menu_shortcut_path() -> Option<PathBuf> {
 }
 
 #[cfg(windows)]
-pub fn copy_uninstaller_binary(install_dir: &Path) -> Result<PathBuf, String> {
+pub fn install_uninstaller_binary(
+    install_dir: &Path,
+    embedded_uninstaller: Option<&[u8]>,
+) -> Result<PathBuf, String> {
     let dest = install_dir.join(UNINSTALLER_EXE_NAME);
+    let legacy = install_dir.join("VoidLauncher-Uninstall.exe");
+    if legacy.is_file() {
+        let _ = std::fs::remove_file(&legacy);
+    }
+
+    if let Some(bytes) = embedded_uninstaller {
+        std::fs::write(&dest, bytes)
+            .map_err(|e| format!("Не удалось записать деинсталлятор uninstall.exe: {e}"))?;
+        return Ok(dest);
+    }
+
+    if dest.is_file() {
+        return Ok(dest);
+    }
+
     let current = std::env::current_exe()
         .map_err(|e| format!("Не удалось определить путь установщика: {e}"))?;
     if current != dest {
@@ -139,7 +158,8 @@ pub fn register_uninstaller(
 
     let display_icon = format!("{},0", main_exe.display());
     let install_loc = install_dir.to_string_lossy().into_owned();
-    let uninstall_cmd = format!("\"{}\" --uninstall", uninstaller_exe.display());
+    let uninstall_cmd = format!("\"{}\"", uninstaller_exe.display());
+    let quiet_uninstall_cmd = format!("\"{}\" --quiet", uninstaller_exe.display());
 
     key.set_value("DisplayName", &"Void Launcher")
         .map_err(|e| format!("Ошибка записи DisplayName: {e}"))?;
@@ -153,7 +173,7 @@ pub fn register_uninstaller(
         .map_err(|e| format!("Ошибка записи InstallLocation: {e}"))?;
     key.set_value("UninstallString", &uninstall_cmd)
         .map_err(|e| format!("Ошибка записи UninstallString: {e}"))?;
-    key.set_value("QuietUninstallString", &uninstall_cmd)
+    key.set_value("QuietUninstallString", &quiet_uninstall_cmd)
         .map_err(|e| format!("Ошибка записи QuietUninstallString: {e}"))?;
     key.set_value("NoModify", &1u32)
         .map_err(|e| format!("Ошибка записи NoModify: {e}"))?;
@@ -276,6 +296,68 @@ pub fn run_uninstall_cli() -> Result<(), String> {
     }
 
     Ok(())
+}
+
+#[cfg(windows)]
+pub fn is_webview2_installed() -> bool {
+    use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+    use winreg::RegKey;
+
+    const WEBVIEW2_CLIENT_GUID: &str = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
+    let hklm_wow64 = format!(r"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{WEBVIEW2_CLIENT_GUID}");
+    let hklm_native = format!(r"SOFTWARE\Microsoft\EdgeUpdate\Clients\{WEBVIEW2_CLIENT_GUID}");
+    let hkcu_path = format!(r"Software\Microsoft\EdgeUpdate\Clients\{WEBVIEW2_CLIENT_GUID}");
+
+    let has_valid_pv = |root: winreg::HKEY, subkey: &str| -> bool {
+        RegKey::predef(root)
+            .open_subkey(subkey)
+            .ok()
+            .and_then(|k| k.get_value::<String, _>("pv").ok())
+            .map(|pv| {
+                let trimmed = pv.trim();
+                !trimmed.is_empty() && trimmed != "0.0.0.0"
+            })
+            .unwrap_or(false)
+    };
+
+    has_valid_pv(HKEY_LOCAL_MACHINE, &hklm_wow64)
+        || has_valid_pv(HKEY_LOCAL_MACHINE, &hklm_native)
+        || has_valid_pv(HKEY_CURRENT_USER, &hkcu_path)
+}
+
+#[cfg(windows)]
+pub fn ensure_webview2_or_prompt() -> bool {
+    if is_webview2_installed() {
+        return true;
+    }
+
+    use windows::core::{w, HSTRING};
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        MessageBoxW, IDYES, MB_ICONWARNING, MB_YESNO, SW_SHOWNORMAL,
+    };
+
+    let title = w!("Void Launcher — Требуется WebView2 Runtime");
+    let message = HSTRING::from(
+        "Для запуска установщика и Void Launcher требуется компонент Microsoft Edge WebView2 Runtime.\n\n\
+         Открыть страницу загрузки WebView2 Runtime сейчас?\n\
+         (https://go.microsoft.com/fwlink/p/?LinkId=2124703)",
+    );
+
+    let choice = unsafe { MessageBoxW(None, &message, title, MB_YESNO | MB_ICONWARNING) };
+    if choice == IDYES {
+        unsafe {
+            let _ = ShellExecuteW(
+                None,
+                w!("open"),
+                w!("https://go.microsoft.com/fwlink/p/?LinkId=2124703"),
+                None,
+                None,
+                SW_SHOWNORMAL,
+            );
+        }
+    }
+    false
 }
 
 #[cfg(not(windows))]

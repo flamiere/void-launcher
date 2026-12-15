@@ -165,9 +165,11 @@ where
 
         if let Some(fname) = out_path.file_name().and_then(|n| n.to_str()) {
             let lower = fname.to_ascii_lowercase();
-            if lower == "void-launcher.exe"
-                || lower == "voidlauncher.exe"
-                || (detected_exe.is_none() && lower.ends_with(".exe"))
+            let is_uninstaller = lower == "uninstall.exe" || lower == "voidlauncher-uninstall.exe";
+            if !is_uninstaller
+                && (lower == "void-launcher.exe"
+                    || lower == "voidlauncher.exe"
+                    || (detected_exe.is_none() && lower.ends_with(".exe")))
             {
                 detected_exe = Some(out_path.clone());
             }
@@ -382,7 +384,8 @@ async fn run_installation(
 
     #[cfg(windows)]
     let registered_in_windows = {
-        let uninstaller_exe = win_integration::copy_uninstaller_binary(&install_dir)?;
+        let uninstaller_exe =
+            win_integration::install_uninstaller_binary(&install_dir, EMBEDDED_UNINSTALLER)?;
         win_integration::register_uninstaller(
             &install_dir,
             &main_exe,
@@ -394,6 +397,7 @@ async fn run_installation(
 
     #[cfg(not(windows))]
     let registered_in_windows = {
+        let _ = EMBEDDED_UNINSTALLER;
         tokio::time::sleep(std::time::Duration::from_millis(120)).await;
         false
     };
@@ -466,6 +470,11 @@ fn main() {
             std::process::exit(1);
         }
         return;
+    }
+
+    #[cfg(windows)]
+    if !win_integration::ensure_webview2_or_prompt() {
+        std::process::exit(1);
     }
 
     let state = Arc::new(InstallerState {

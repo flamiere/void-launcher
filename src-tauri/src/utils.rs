@@ -4,13 +4,13 @@ use sha1::{Digest as Sha1Digest, Sha1};
 use sha2::Sha512;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use tokio::fs;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncReadExt, AsyncWriteExt};
 use tokio::sync::Notify;
 use uuid::Uuid;
 
-pub const USER_AGENT: &str = "VoidLauncher/0.1.0 (https://github.com/voidlauncher)";
+pub const USER_AGENT: &str = "VoidLauncher/1.0.0 (https://github.com/voidlauncher)";
 
 #[derive(Clone, Default)]
 pub struct CancelToken {
@@ -64,14 +64,101 @@ pub fn http_client() -> Client {
         .expect("Failed to build HTTP client")
 }
 
+static BASE_DIR_CACHE: OnceLock<PathBuf> = OnceLock::new();
+
 pub fn base_dir() -> PathBuf {
-    let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
-    let new_dir = base.join("VoidLauncher");
-    let old_dir = base.join("VanillaBloom");
-    if !new_dir.exists() && old_dir.exists() {
-        let _ = std::fs::rename(&old_dir, &new_dir);
+    BASE_DIR_CACHE
+        .get_or_init(|| {
+            let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
+            let new_dir = base.join("VoidLauncher");
+            let old_dir = base.join("VanillaBloom");
+            if !new_dir.exists() && old_dir.exists() {
+                let _ = std::fs::rename(&old_dir, &new_dir);
+            }
+            new_dir
+        })
+        .clone()
+}
+
+pub fn configure_no_window(cmd: &mut tokio::process::Command) {
+    #[cfg(target_os = "windows")]
+    {
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
     }
-    new_dir
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = cmd;
+    }
+}
+
+pub async fn read_lossy_line<R: AsyncBufRead + Unpin>(
+    reader: &mut R,
+    buf: &mut Vec<u8>,
+) -> std::io::Result<Option<String>> {
+    buf.clear();
+    let n = reader.read_until(b'\n', buf).await?;
+    if n == 0 {
+        return Ok(None);
+    }
+    while matches!(buf.last(), Some(b'\n' | b'\r')) {
+        buf.pop();
+    }
+    let line = String::from_utf8_lossy(buf).into_owned();
+    if buf.capacity() > 65_536 {
+        buf.clear();
+        buf.shrink_to(4096);
+    }
+    Ok(Some(line))
+}
+
+pub fn join_native_rel_path(root: &Path, rel: &str) -> PathBuf {
+    let mut out = root.to_path_buf();
+    for seg in rel.split(['/', '\\']) {
+        if !seg.is_empty() && seg != "." {
+            out.push(seg);
+        }
+    }
+    out
+}
+
+pub fn split_jvm_args(input: &str) -> Vec<String> {
+    let mut args = Vec::new();
+    let mut current = String::new();
+    let mut quote: Option<char> = None;
+    let mut in_token = false;
+
+    for ch in input.chars() {
+        match quote {
+            Some(q) => {
+                if ch == q {
+                    quote = None;
+                } else {
+                    current.push(ch);
+                }
+            }
+            None => match ch {
+                '"' | '\'' => {
+                    quote = Some(ch);
+                    in_token = true;
+                }
+                c if c.is_whitespace() => {
+                    if in_token {
+                        args.push(std::mem::take(&mut current));
+                        in_token = false;
+                    }
+                }
+                _ => {
+                    current.push(ch);
+                    in_token = true;
+                }
+            },
+        }
+    }
+    if in_token {
+        args.push(current);
+    }
+    args
 }
 
 pub async fn compute_file_sha1_streaming(path: &Path) -> Result<String, String> {
@@ -185,7 +272,7 @@ impl TempFileGuard {
 
 impl Drop for TempFileGuard {
     fn drop(&mut self) {
-        if !self.keep && self.path.exists() {
+        if !self.keep {
             let _ = std::fs::remove_file(&self.path);
         }
     }
@@ -814,5 +901,49 @@ mod tests {
             assert!(tmp.exists());
         }
         assert!(!tmp.exists());
+    }
+
+    #[tokio::test]
+    async fn test_read_lossy_line_handles_crlf_and_invalid_utf8() {
+        let data: &[u8] = b"hello world\r\n\xd0\x9f\xd1\x80\xd0\xb8\xd0\xb2\xd0\xb5\xd1\x82\nraw-\xff\xfe-bytes\r\n";
+        let mut reader = tokio::io::BufReader::new(data);
+        let mut buf = Vec::new();
+        assert_eq!(
+            read_lossy_line(&mut reader, &mut buf).await.unwrap().as_deref(),
+            Some("hello world")
+        );
+        assert_eq!(
+            read_lossy_line(&mut reader, &mut buf).await.unwrap().as_deref(),
+            Some("Привет")
+        );
+        let lossy = read_lossy_line(&mut reader, &mut buf).await.unwrap().unwrap();
+        assert!(lossy.starts_with("raw-"));
+        assert!(lossy.ends_with("-bytes"));
+        assert!(lossy.contains('\u{FFFD}'));
+        assert!(read_lossy_line(&mut reader, &mut buf).await.unwrap().is_none());
+    }
+
+    #[test]
+    fn test_split_jvm_args_preserves_quoted_windows_paths() {
+        let parsed = split_jvm_args(
+            r#"-XX:+UseG1GC -javaagent:"C:\Users\Иван Петров\agent.jar" "-Dfoo=bar baz""#,
+        );
+        assert_eq!(
+            parsed,
+            vec![
+                "-XX:+UseG1GC",
+                r#"-javaagent:C:\Users\Иван Петров\agent.jar"#,
+                "-Dfoo=bar baz",
+            ]
+        );
+    }
+
+    #[test]
+    fn test_join_native_rel_path() {
+        let root = Path::new("libs");
+        assert_eq!(
+            join_native_rel_path(root, "com/mojang/authlib/authlib.jar"),
+            root.join("com").join("mojang").join("authlib").join("authlib.jar")
+        );
     }
 }

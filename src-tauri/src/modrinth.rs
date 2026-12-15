@@ -12,7 +12,6 @@ use futures_util::stream::{self, StreamExt};
 use reqwest::Client;
 use serde::Deserialize;
 use sha1::{Digest as Sha1Digest, Sha1};
-use sha2::Sha512;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{OnceLock, RwLock};
@@ -158,8 +157,8 @@ async fn collect_installed_project_ids(profile_id: &str, folder: &str) -> HashMa
     let mut files = Vec::new();
     if let Ok(mut entries) = fs::read_dir(&dir).await {
         while let Ok(Some(e)) = entries.next_entry().await {
-            let p = e.path();
-            if p.is_file() {
+            if e.file_type().await.map(|ft| ft.is_file()).unwrap_or(false) {
+                let p = e.path();
                 let fname = e.file_name().to_string_lossy().to_string();
                 files.push((fname, p));
             }
@@ -802,7 +801,11 @@ pub async fn update_modpack(
             continue;
         }
         if let Some(old_path) = safe_join_archive_path(&instance_dir, rel) {
-            if old_path.is_file() {
+            if fs::metadata(&old_path)
+                .await
+                .map(|m| m.is_file())
+                .unwrap_or(false)
+            {
                 let _ = fs::remove_file(old_path).await;
             }
         }
@@ -1364,7 +1367,11 @@ pub async fn install_local_file(
     source_path: &Path,
     category: Option<&str>,
 ) -> Result<String, String> {
-    if !source_path.is_file() {
+    if !fs::metadata(source_path)
+        .await
+        .map(|m| m.is_file())
+        .unwrap_or(false)
+    {
         return Err("Перетащенный путь не является файлом".to_string());
     }
     let fname = source_path
@@ -1486,13 +1493,17 @@ pub async fn backup_world(profile_id: &str, world_name: &str) -> Result<WorldBac
 
 pub async fn backup_all_worlds(profile_id: &str) -> Result<usize, String> {
     let saves_dir = base_dir().join("instances").join(profile_id).join("saves");
-    if !saves_dir.is_dir() {
+    if !fs::metadata(&saves_dir)
+        .await
+        .map(|m| m.is_dir())
+        .unwrap_or(false)
+    {
         return Ok(0);
     }
     let mut count = 0usize;
     if let Ok(mut entries) = fs::read_dir(&saves_dir).await {
         while let Ok(Some(e)) = entries.next_entry().await {
-            if e.path().is_dir() {
+            if e.file_type().await.map(|ft| ft.is_dir()).unwrap_or(false) {
                 let wname = e.file_name().to_string_lossy().to_string();
                 if backup_world(profile_id, &wname).await.is_ok() {
                     count += 1;
@@ -1508,8 +1519,7 @@ pub async fn list_world_backups(profile_id: &str) -> Vec<WorldBackupInfo> {
     let mut list = Vec::new();
     if let Ok(mut entries) = fs::read_dir(&backups_dir).await {
         while let Ok(Some(e)) = entries.next_entry().await {
-            let p = e.path();
-            if !p.is_file() {
+            if !e.file_type().await.map(|ft| ft.is_file()).unwrap_or(false) {
                 continue;
             }
             let fname = e.file_name().to_string_lossy().to_string();
@@ -1583,7 +1593,7 @@ pub async fn restore_world_backup(profile_id: &str, backup_filename: &str) -> Re
     .await
     .map_err(|e| e.to_string())??;
 
-    if target_world_dir.exists() {
+    if fs::try_exists(&target_world_dir).await.unwrap_or(false) {
         let _ = fs::remove_dir_all(&target_world_dir).await;
     }
     fs::rename(&tmp_restore_dir, &target_world_dir)
@@ -2222,7 +2232,9 @@ async fn persist_stat_cache(updates: Vec<(String, FileStatSha1)>) {
     if updates.is_empty() {
         return;
     }
-    let lock = ensure_stat_cache_loaded();
+    let Ok(lock) = tokio::task::spawn_blocking(ensure_stat_cache_loaded).await else {
+        return;
+    };
     let json_bytes = {
         let Ok(mut guard) = lock.write() else {
             return;
@@ -2243,7 +2255,9 @@ async fn persist_mr_cache(updates: Vec<(String, CachedModrinthMeta)>) {
     if updates.is_empty() {
         return;
     }
-    let lock = ensure_mr_cache_loaded();
+    let Ok(lock) = tokio::task::spawn_blocking(ensure_mr_cache_loaded).await else {
+        return;
+    };
     let json_bytes = {
         let Ok(mut guard) = lock.write() else {
             return;
@@ -2489,7 +2503,6 @@ async fn resolve_modrinth_hashes(
         }
     }
 
-    let _ = Sha512::new;
     (result, fetched_new_found)
 }
 
@@ -2509,7 +2522,6 @@ async fn enrich_content_items(
         .join(category_folder(category));
     let files: Vec<(String, PathBuf)> = items
         .iter()
-        .filter(|it| !dir.join(&it.filename).is_dir())
         .map(|it| (it.filename.clone(), dir.join(&it.filename)))
         .collect();
 
@@ -2545,8 +2557,8 @@ pub async fn sync_profile_modrinth_metadata(
             .join(category_folder(cat));
         if let Ok(mut entries) = fs::read_dir(&dir).await {
             while let Ok(Some(entry)) = entries.next_entry().await {
-                let path = entry.path();
-                if path.is_file() {
+                if entry.file_type().await.map(|ft| ft.is_file()).unwrap_or(false) {
+                    let path = entry.path();
                     let fname = entry.file_name().to_string_lossy().to_string();
                     files.push((fname, path));
                 }
